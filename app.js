@@ -3,11 +3,16 @@
 
   const SVG_NS = "http://www.w3.org/2000/svg";
   const MAX_ATTEMPTS = 3;
+  const RECORDS_KEY = "cz_okresy_records_v1";
 
   const state = {
     allOkresy: [],
     byId: new Map(),
-    mode: "easy", // "easy" | "hard"
+    krajeList: [], // [{ nuts3, name, count }]
+    gameMode: "find", // "find" | "reverse" | "atlas"
+    difficulty: "easy", // "easy" | "hard"
+    krajFilter: "ALL", // "ALL" | nuts3
+    krajColors: false,
     queue: [],
     currentIndex: 0,
     attemptsLeft: MAX_ATTEMPTS,
@@ -38,12 +43,22 @@
     viewport: document.getElementById("mapViewport"),
     okresyLayer: document.getElementById("okresyLayer"),
     labelsLayer: document.getElementById("labelsLayer"),
+    bestRecordBadge: document.getElementById("bestRecordBadge"),
     targetCard: document.getElementById("targetCard"),
+    targetLabel: document.getElementById("targetLabel"),
     targetName: document.getElementById("targetName"),
     attemptsDots: document.getElementById("attemptsDots"),
     nextAfterRevealBtn: document.getElementById("nextAfterRevealBtn"),
+    reverseOptions: document.getElementById("reverseOptions"),
+    statsGroup: document.getElementById("statsGroup"),
+    gmFind: document.getElementById("gmFind"),
+    gmReverse: document.getElementById("gmReverse"),
+    gmAtlas: document.getElementById("gmAtlas"),
+    difficultyGroup: document.getElementById("difficultyGroup"),
     btnEasy: document.getElementById("btnEasy"),
     btnHard: document.getElementById("btnHard"),
+    krajSelect: document.getElementById("krajSelect"),
+    btnKrajColors: document.getElementById("btnKrajColors"),
     btnReset: document.getElementById("btnReset"),
     statProgress: document.getElementById("statProgress"),
     statAccuracy: document.getElementById("statAccuracy"),
@@ -53,10 +68,10 @@
     zoomOut: document.getElementById("zoomOut"),
     zoomReset: document.getElementById("zoomReset"),
     resultModal: document.getElementById("resultModal"),
+    newRecordBadge: document.getElementById("newRecordBadge"),
     finalTime: document.getElementById("finalTime"),
     finalAccuracy: document.getElementById("finalAccuracy"),
     finalFirstTry: document.getElementById("finalFirstTry"),
-    mistakesSection: document.getElementById("mistakesSection"),
     mistakesCount: document.getElementById("mistakesCount"),
     mistakesList: document.getElementById("mistakesList"),
     btnPracticeMistakes: document.getElementById("btnPracticeMistakes"),
@@ -96,6 +111,82 @@
     }, 2200);
   }
 
+  // Records (localStorage)
+  function loadRecords() {
+    try {
+      return JSON.parse(localStorage.getItem(RECORDS_KEY) || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  function getRecordKey() {
+    const diffPart = state.gameMode === "reverse" ? "reverse" : state.difficulty;
+    return `${state.krajFilter}:${diffPart}`;
+  }
+
+  function updateRecordBadge() {
+    if (state.gameMode === "atlas") {
+      els.bestRecordBadge.textContent = "Režim prohlížení";
+      return;
+    }
+    const records = loadRecords();
+    const rec = records[getRecordKey()];
+    if (rec) {
+      els.bestRecordBadge.textContent = `Rekord: ${formatTime(rec.time)} · ${rec.accuracy} %`;
+    } else {
+      const count = getFilteredOkresy().length;
+      els.bestRecordBadge.textContent = `${count} územních jednotek`;
+    }
+  }
+
+  function maybeSaveRecord(accuracy, timeSec) {
+    const key = getRecordKey();
+    const records = loadRecords();
+    const prev = records[key];
+    const isBetter =
+      !prev ||
+      accuracy > prev.accuracy ||
+      (accuracy === prev.accuracy && timeSec < prev.time);
+
+    if (isBetter) {
+      records[key] = { accuracy, time: timeSec };
+      try {
+        localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+      } catch {
+        // ignore storage quota errors
+      }
+      updateRecordBadge();
+      return true;
+    }
+    return false;
+  }
+
+  function populateKrajeSelect() {
+    const map = new Map();
+    for (const ok of state.allOkresy) {
+      if (!map.has(ok.nuts3)) {
+        map.set(ok.nuts3, { nuts3: ok.nuts3, name: ok.kraj, count: 0 });
+      }
+      map.get(ok.nuts3).count += 1;
+    }
+    state.krajeList = Array.from(map.values()).sort((a, b) =>
+      a.name.localeCompare(b.name, "cs")
+    );
+
+    for (const k of state.krajeList) {
+      const opt = document.createElement("option");
+      opt.value = k.nuts3;
+      opt.textContent = `${k.name} (${k.count})`;
+      els.krajSelect.appendChild(opt);
+    }
+  }
+
+  function getFilteredOkresy() {
+    if (state.krajFilter === "ALL") return state.allOkresy;
+    return state.allOkresy.filter((ok) => ok.nuts3 === state.krajFilter);
+  }
+
   function renderMap() {
     els.okresyLayer.innerHTML = "";
     els.labelsLayer.innerHTML = "";
@@ -105,11 +196,19 @@
       path.setAttribute("d", ok.d);
       path.setAttribute("class", "okres-path");
       path.dataset.id = ok.id;
+      path.dataset.nuts3 = ok.nuts3;
       path.setAttribute("aria-label", ok.name);
 
       path.addEventListener("click", () => {
         if (state.dragMoved > 5) return;
         handleOkresClick(ok.id);
+      });
+
+      path.addEventListener("mouseenter", () => {
+        if (state.gameMode === "atlas") {
+          els.targetLabel.textContent = ok.kraj;
+          els.targetName.textContent = ok.name;
+        }
       });
 
       ok.pathEl = path;
@@ -145,11 +244,25 @@
     }
   }
 
+  function syncMapAppearance() {
+    const forceHardLabels = state.gameMode === "reverse" || state.difficulty === "hard";
+    els.svg.classList.toggle("mode-hard", forceHardLabels);
+    els.svg.classList.toggle("kraj-colors", state.krajColors);
+
+    const activeIds = new Set(getFilteredOkresy().map((o) => o.id));
+    for (const ok of state.allOkresy) {
+      const isDimmed = !activeIds.has(ok.id);
+      ok.pathEl.classList.toggle("dimmed", isDimmed);
+      ok.labelEl.classList.toggle("dimmed", isDimmed);
+    }
+  }
+
   function startGame(customIds = null) {
     els.resultModal.classList.add("hidden");
+    const basePool = getFilteredOkresy();
     const pool = customIds
       ? customIds.map((id) => state.byId.get(id)).filter(Boolean)
-      : state.allOkresy;
+      : basePool;
 
     state.queue = shuffle(pool);
     state.currentIndex = 0;
@@ -167,9 +280,51 @@
       ok.labelEl.className.baseVal = "okres-label";
     }
 
+    syncMapAppearance();
+    updateRecordBadge();
+
+    if (state.gameMode === "atlas") {
+      stopTimer();
+      els.statsGroup.classList.add("hidden");
+      els.attemptsDots.classList.add("hidden");
+      els.reverseOptions.classList.add("hidden");
+      els.nextAfterRevealBtn.classList.add("hidden");
+      els.targetCard.className = "hud-target atlas-state";
+      els.targetLabel.textContent = "Režim Atlas";
+      els.targetName.textContent = "Najeď nebo klikni na okres";
+      return;
+    }
+
+    els.statsGroup.classList.remove("hidden");
+    els.attemptsDots.classList.remove("hidden");
     updateStatsUI();
     showCurrentTarget();
     startTimer();
+  }
+
+  function buildReverseOptions(target) {
+    els.reverseOptions.innerHTML = "";
+    const sameKraj = state.allOkresy.filter(
+      (o) => o.id !== target.id && o.nuts3 === target.nuts3
+    );
+    const others = state.allOkresy.filter(
+      (o) => o.id !== target.id && o.nuts3 !== target.nuts3
+    );
+    const distractors = [
+      ...shuffle(sameKraj).slice(0, 2),
+      ...shuffle(others),
+    ].slice(0, 3);
+
+    const choices = shuffle([target, ...distractors]);
+    for (const choice of choices) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "rev-opt-btn";
+      btn.textContent = choice.name;
+      btn.dataset.id = choice.id;
+      btn.addEventListener("click", () => handleReverseChoice(choice.id, btn));
+      els.reverseOptions.appendChild(btn);
+    }
   }
 
   function showCurrentTarget() {
@@ -182,10 +337,25 @@
     state.attemptsLeft = MAX_ATTEMPTS;
     state.awaitingNextAfterReveal = false;
 
-    els.targetCard.classList.remove("revealed-state");
+    for (const ok of state.allOkresy) {
+      ok.pathEl.classList.remove("reverse-target");
+    }
+
+    els.targetCard.className = "hud-target";
     els.nextAfterRevealBtn.classList.add("hidden");
-    els.targetName.textContent = target.name;
     updateAttemptsDots();
+
+    if (state.gameMode === "reverse") {
+      els.targetLabel.textContent = `Poznej okres (${target.kraj})`;
+      els.targetName.textContent = "Jak se jmenuje zvýrazněný okres?";
+      els.reverseOptions.classList.remove("hidden");
+      target.pathEl.classList.add("reverse-target");
+      buildReverseOptions(target);
+    } else {
+      els.targetLabel.textContent = "Najdi okres";
+      els.targetName.textContent = target.name;
+      els.reverseOptions.classList.add("hidden");
+    }
   }
 
   function updateAttemptsDots() {
@@ -201,7 +371,7 @@
   }
 
   function updateStatsUI() {
-    const total = state.queue.length || 77;
+    const total = state.queue.length || getFilteredOkresy().length;
     const done = state.currentIndex;
     els.statProgress.textContent = `${done} / ${total}`;
 
@@ -212,13 +382,73 @@
     els.statAccuracy.textContent = `${acc} %`;
   }
 
-  function handleOkresClick(clickedId) {
-    if (state.currentIndex >= state.queue.length) return;
+  function handleReverseChoice(chosenId, btnEl) {
+    if (state.awaitingNextAfterReveal || state.currentIndex >= state.queue.length) return;
     const target = state.queue[state.currentIndex];
+    state.totalClicks += 1;
+
+    if (chosenId === target.id) {
+      state.correctClicks += 1;
+      if (state.attemptsLeft === MAX_ATTEMPTS) {
+        state.firstTryHits += 1;
+      }
+      btnEl.classList.add("is-correct");
+      target.pathEl.classList.remove("reverse-target");
+      target.pathEl.classList.add("found");
+      target.labelEl.classList.add("label-visible");
+      showFeedback(`Správně! ${target.name}`, "is-ok");
+
+      state.currentIndex += 1;
+      updateStatsUI();
+      showCurrentTarget();
+      return;
+    }
+
+    state.attemptsLeft -= 1;
+    state.mistakeIds.add(target.id);
+    btnEl.classList.add("is-wrong");
+    btnEl.disabled = true;
+    updateAttemptsDots();
+    updateStatsUI();
+
+    if (state.attemptsLeft > 0) {
+      const pokusWord = state.attemptsLeft === 1 ? "pokus" : "pokusy";
+      showFeedback(`Špatně. Zbývají ${state.attemptsLeft} ${pokusWord}.`, "is-err");
+    } else {
+      state.awaitingNextAfterReveal = true;
+      target.pathEl.classList.remove("reverse-target");
+      target.pathEl.classList.add("hint-target");
+      target.labelEl.classList.add("label-revealed");
+
+      const rightBtn = els.reverseOptions.querySelector(`[data-id="${target.id}"]`);
+      if (rightBtn) rightBtn.classList.add("is-hint");
+
+      els.targetCard.classList.add("revealed-state");
+      els.nextAfterRevealBtn.classList.remove("hidden");
+      showFeedback(`Správná odpověď je ${target.name}.`, "is-hint");
+    }
+  }
+
+  function handleOkresClick(clickedId) {
     const clicked = state.byId.get(clickedId);
     if (!clicked) return;
 
-    // If we already revealed the answer after 3 misses, clicking the highlighted target advances
+    if (state.gameMode === "atlas") {
+      for (const ok of state.allOkresy) {
+        ok.pathEl.classList.remove("atlas-selected");
+      }
+      clicked.pathEl.classList.add("atlas-selected");
+      els.targetLabel.textContent = clicked.kraj;
+      els.targetName.textContent = clicked.name;
+      showFeedback(`${clicked.name} — ${clicked.kraj}`, "is-ok");
+      return;
+    }
+
+    if (state.gameMode === "reverse") return;
+    if (state.currentIndex >= state.queue.length) return;
+
+    const target = state.queue[state.currentIndex];
+
     if (state.awaitingNextAfterReveal) {
       if (clickedId === target.id) {
         advanceToNext();
@@ -244,7 +474,6 @@
       return;
     }
 
-    // Wrong click
     state.attemptsLeft -= 1;
     state.mistakeIds.add(target.id);
     updateAttemptsDots();
@@ -262,7 +491,6 @@
         "is-err"
       );
     } else {
-      // 3rd miss -> reveal target in amber/pulse
       state.awaitingNextAfterReveal = true;
       state.revealedIds.add(target.id);
       target.pathEl.classList.add("hint-target");
@@ -296,6 +524,10 @@
         ? 100
         : Math.round((state.correctClicks / state.totalClicks) * 100);
 
+    const isPracticeSubset = total < getFilteredOkresy().length;
+    const isNewRecord = !isPracticeSubset && maybeSaveRecord(acc, state.elapsedSeconds);
+    els.newRecordBadge.classList.toggle("hidden", !isNewRecord);
+
     els.finalTime.textContent = formatTime(state.elapsedSeconds);
     els.finalAccuracy.textContent = `${acc} %`;
     els.finalFirstTry.textContent = `${state.firstTryHits} / ${total}`;
@@ -326,11 +558,21 @@
     els.resultModal.classList.remove("hidden");
   }
 
-  function setMode(mode) {
-    state.mode = mode;
-    els.btnEasy.classList.toggle("active", mode === "easy");
-    els.btnHard.classList.toggle("active", mode === "hard");
-    els.svg.classList.toggle("mode-hard", mode === "hard");
+  function setDifficulty(diff) {
+    state.difficulty = diff;
+    els.btnEasy.classList.toggle("active", diff === "easy");
+    els.btnHard.classList.toggle("active", diff === "hard");
+    syncMapAppearance();
+    updateRecordBadge();
+  }
+
+  function setGameMode(gm) {
+    state.gameMode = gm;
+    els.gmFind.classList.toggle("active", gm === "find");
+    els.gmReverse.classList.toggle("active", gm === "reverse");
+    els.gmAtlas.classList.toggle("active", gm === "atlas");
+    els.difficultyGroup.classList.toggle("hidden", gm === "reverse");
+    startGame();
   }
 
   // Pan & Zoom helpers
@@ -380,8 +622,25 @@
   }
 
   function bindEvents() {
-    els.btnEasy.addEventListener("click", () => setMode("easy"));
-    els.btnHard.addEventListener("click", () => setMode("hard"));
+    els.gmFind.addEventListener("click", () => setGameMode("find"));
+    els.gmReverse.addEventListener("click", () => setGameMode("reverse"));
+    els.gmAtlas.addEventListener("click", () => setGameMode("atlas"));
+
+    els.btnEasy.addEventListener("click", () => setDifficulty("easy"));
+    els.btnHard.addEventListener("click", () => setDifficulty("hard"));
+
+    els.krajSelect.addEventListener("change", () => {
+      state.krajFilter = els.krajSelect.value;
+      startGame();
+    });
+
+    els.btnKrajColors.addEventListener("click", () => {
+      state.krajColors = !state.krajColors;
+      els.btnKrajColors.classList.toggle("active", state.krajColors);
+      els.btnKrajColors.setAttribute("aria-pressed", String(state.krajColors));
+      syncMapAppearance();
+    });
+
     els.btnReset.addEventListener("click", () => startGame());
     els.nextAfterRevealBtn.addEventListener("click", advanceToNext);
 
@@ -531,10 +790,11 @@
       state.byId.set(ok.id, ok);
     }
 
+    populateKrajeSelect();
     renderMap();
     bindEvents();
-    setMode("easy");
-    startGame();
+    setDifficulty("easy");
+    setGameMode("find");
   }
 
   init();

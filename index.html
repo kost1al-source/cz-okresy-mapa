@@ -7,66 +7,92 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <div class="app-shell">
     <header class="hud" aria-label="Ovládání hry">
-      <div class="hud-brand">
-        <div class="flag-mark" aria-hidden="true">
-          <span class="flag-white"></span>
-          <span class="flag-red"></span>
-          <span class="flag-blue"></span>
+      <div class="hud-top-row">
+        <div class="hud-brand">
+          <div class="flag-mark" aria-hidden="true">
+            <span class="flag-white"></span>
+            <span class="flag-red"></span>
+            <span class="flag-blue"></span>
+          </div>
+          <div class="brand-text">
+            <h1>Okresy ČR</h1>
+            <span class="brand-sub" id="bestRecordBadge">77 územních jednotek</span>
+          </div>
         </div>
-        <div class="brand-text">
-          <h1>Okresy ČR</h1>
-          <span class="brand-sub">77 územních jednotek</span>
+
+        <div class="hud-target" id="targetCard" aria-live="polite">
+          <div class="target-meta" id="targetMeta">
+            <span class="target-label" id="targetLabel">Najdi okres</span>
+            <div class="attempts-dots" id="attemptsDots" title="Zbývající pokusy">
+              <span class="dot active"></span>
+              <span class="dot active"></span>
+              <span class="dot active"></span>
+            </div>
+          </div>
+          <div class="target-name-row">
+            <span class="target-name" id="targetName">Načítání…</span>
+            <button type="button" class="btn-skip hidden" id="nextAfterRevealBtn">Další okres</button>
+          </div>
+          <div class="reverse-options hidden" id="reverseOptions" role="group" aria-label="Možnosti odpovědi"></div>
+        </div>
+
+        <div class="hud-stats-actions">
+          <div class="stats-group" id="statsGroup" aria-label="Statistiky">
+            <div class="stat-pill">
+              <span class="stat-k">Postup</span>
+              <span class="stat-v" id="statProgress">0 / 77</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-k">Úspěšnost</span>
+              <span class="stat-v" id="statAccuracy">100 %</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-k">Čas</span>
+              <span class="stat-v" id="statTimer">00:00</span>
+            </div>
+          </div>
+
+          <button type="button" class="btn-reset" id="btnReset" title="Začít novou hru">
+            Nová hra
+          </button>
         </div>
       </div>
 
-      <div class="hud-target" id="targetCard" aria-live="polite">
-        <div class="target-meta">
-          <span class="target-label">Najdi okres</span>
-          <div class="attempts-dots" id="attemptsDots" title="Zbývající pokusy">
-            <span class="dot active"></span>
-            <span class="dot active"></span>
-            <span class="dot active"></span>
+      <div class="hud-toolbar" aria-label="Nastavení hry">
+        <div class="toolbar-group">
+          <div class="segmented" role="group" aria-label="Režim">
+            <button type="button" class="seg-btn active" data-gamemode="find" id="gmFind">Najdi na mapě</button>
+            <button type="button" class="seg-btn" data-gamemode="reverse" id="gmReverse">Poznej okres</button>
+            <button type="button" class="seg-btn" data-gamemode="atlas" id="gmAtlas">Atlas</button>
+          </div>
+
+          <div class="segmented" role="group" aria-label="Obtížnost" id="difficultyGroup">
+            <button type="button" class="seg-btn active" data-mode="easy" id="btnEasy" title="Názvy okresů jsou vidět přímo na mapě">
+              Lehký
+            </button>
+            <button type="button" class="seg-btn" data-mode="hard" id="btnHard" title="Slepá mapa bez popisků">
+              Těžký
+            </button>
           </div>
         </div>
-        <div class="target-name-row">
-          <span class="target-name" id="targetName">Načítání…</span>
-          <button type="button" class="btn-skip hidden" id="nextAfterRevealBtn">Další okres</button>
-        </div>
-      </div>
 
-      <div class="hud-controls">
-        <div class="mode-switch" role="group" aria-label="Obtížnost">
-          <button type="button" class="mode-btn active" data-mode="easy" id="btnEasy" title="Názvy okresů jsou vidět přímo na mapě">
-            Lehký
+        <div class="toolbar-group">
+          <label class="kraj-select-wrap" for="krajSelect">
+            <span class="kraj-select-label">Oblast:</span>
+            <select id="krajSelect" class="kraj-select" aria-label="Výběr kraje">
+              <option value="ALL">Celá ČR (77)</option>
+            </select>
+          </label>
+
+          <button type="button" class="toggle-chip" id="btnKrajColors" aria-pressed="false" title="Podbarvit okresy podle 14 krajů">
+            Barevné kraje
           </button>
-          <button type="button" class="mode-btn" data-mode="hard" id="btnHard" title="Slepá mapa bez popisků">
-            Těžký
-          </button>
         </div>
-
-        <div class="stats-group" aria-label="Statistiky">
-          <div class="stat-pill">
-            <span class="stat-k">Postup</span>
-            <span class="stat-v" id="statProgress">0 / 77</span>
-          </div>
-          <div class="stat-pill">
-            <span class="stat-k">Úspěšnost</span>
-            <span class="stat-v" id="statAccuracy">100 %</span>
-          </div>
-          <div class="stat-pill">
-            <span class="stat-k">Čas</span>
-            <span class="stat-v" id="statTimer">00:00</span>
-          </div>
-        </div>
-
-        <button type="button" class="btn-reset" id="btnReset" title="Začít novou hru">
-          Nová hra
-        </button>
       </div>
     </header>
 
@@ -90,7 +116,7 @@
         <span class="legend-item"><i class="swatch swatch-found"></i> Správně</span>
         <span class="legend-item"><i class="swatch swatch-revealed"></i> S nápovědou</span>
         <span class="legend-item"><i class="swatch swatch-wrong"></i> Chyba</span>
-        <span class="legend-hint">Kolečkem myši přiblížíš, tažením posuneš mapu</span>
+        <span class="legend-hint">Kolečkem myši nebo dvěma prsty přiblížíš</span>
       </div>
     </main>
   </div>
@@ -98,8 +124,9 @@
   <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
     <div class="modal-card">
       <div class="modal-header">
+        <div class="record-badge hidden" id="newRecordBadge">Nový osobní rekord!</div>
         <h2 id="resultTitle">Výborně! Mapa dokončena</h2>
-        <p id="resultSubtitle">Prošel jsi všech 77 okresů České republiky.</p>
+        <p id="resultSubtitle">Prošel jsi všechny vybrané okresy.</p>
       </div>
 
       <div class="result-grid">
@@ -124,12 +151,12 @@
 
       <div class="modal-actions">
         <button type="button" class="btn-secondary hidden" id="btnPracticeMistakes">Procvičit chyby</button>
-        <button type="button" class="btn-primary" id="btnPlayAgain">Hrát znovu (77)</button>
+        <button type="button" class="btn-primary" id="btnPlayAgain">Hrát znovu</button>
       </div>
     </div>
   </div>
 
   <script src="data/okresy-svg.js?v=2"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
