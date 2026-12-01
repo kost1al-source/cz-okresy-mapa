@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slepá mapa: Okresy ČR (77)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hud" aria-label="Ovládání hry">
+      <div class="hud-brand">
+        <div class="flag-mark" aria-hidden="true">
+          <span class="flag-white"></span>
+          <span class="flag-red"></span>
+          <span class="flag-blue"></span>
+        </div>
+        <div class="brand-text">
+          <h1>Okresy ČR</h1>
+          <span class="brand-sub">77 územních jednotek</span>
+        </div>
+      </div>
+
+      <div class="hud-target" id="targetCard" aria-live="polite">
+        <div class="target-meta">
+          <span class="target-label">Najdi okres</span>
+          <div class="attempts-dots" id="attemptsDots" title="Zbývající pokusy">
+            <span class="dot active"></span>
+            <span class="dot active"></span>
+            <span class="dot active"></span>
+          </div>
+        </div>
+        <div class="target-name-row">
+          <span class="target-name" id="targetName">Načítání…</span>
+          <button type="button" class="btn-skip hidden" id="nextAfterRevealBtn">Další okres</button>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <div class="mode-switch" role="group" aria-label="Obtížnost">
+          <button type="button" class="mode-btn active" data-mode="easy" id="btnEasy" title="Názvy okresů jsou vidět přímo na mapě">
+            Lehký
+          </button>
+          <button type="button" class="mode-btn" data-mode="hard" id="btnHard" title="Slepá mapa bez popisků">
+            Těžký
+          </button>
+        </div>
+
+        <div class="stats-group" aria-label="Statistiky">
+          <div class="stat-pill">
+            <span class="stat-k">Postup</span>
+            <span class="stat-v" id="statProgress">0 / 77</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-k">Úspěšnost</span>
+            <span class="stat-v" id="statAccuracy">100 %</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-k">Čas</span>
+            <span class="stat-v" id="statTimer">00:00</span>
+          </div>
+        </div>
+
+        <button type="button" class="btn-reset" id="btnReset" title="Začít novou hru">
+          Nová hra
+        </button>
+      </div>
+    </header>
+
+    <main class="map-stage" id="mapStage">
+      <div class="feedback-banner" id="feedbackBanner" role="status" aria-live="polite"></div>
+
+      <svg id="czMap" class="cz-map" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid meet" aria-label="Interaktivní mapa okresů České republiky">
+        <g id="mapViewport">
+          <g id="okresyLayer"></g>
+          <g id="labelsLayer"></g>
+        </g>
+      </svg>
+
+      <div class="zoom-controls" aria-label="Přiblížení mapy">
+        <button type="button" class="zoom-btn" id="zoomIn" title="Přiblížit (+)">+</button>
+        <button type="button" class="zoom-btn" id="zoomOut" title="Oddálit (−)">−</button>
+        <button type="button" class="zoom-btn zoom-reset" id="zoomReset" title="Výchozí pohled">1:1</button>
+      </div>
+
+      <div class="map-legend">
+        <span class="legend-item"><i class="swatch swatch-found"></i> Správně</span>
+        <span class="legend-item"><i class="swatch swatch-revealed"></i> S nápovědou</span>
+        <span class="legend-item"><i class="swatch swatch-wrong"></i> Chyba</span>
+        <span class="legend-hint">Kolečkem myši přiblížíš, tažením posuneš mapu</span>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="resultTitle">Výborně! Mapa dokončena</h2>
+        <p id="resultSubtitle">Prošel jsi všech 77 okresů České republiky.</p>
+      </div>
+
+      <div class="result-grid">
+        <div class="result-stat">
+          <span class="result-label">Celkový čas</span>
+          <strong class="result-value" id="finalTime">00:00</strong>
+        </div>
+        <div class="result-stat">
+          <span class="result-label">Přesnost</span>
+          <strong class="result-value" id="finalAccuracy">0 %</strong>
+        </div>
+        <div class="result-stat">
+          <span class="result-label">Na první pokus</span>
+          <strong class="result-value" id="finalFirstTry">0 / 77</strong>
+        </div>
+      </div>
+
+      <div class="mistakes-section" id="mistakesSection">
+        <h3>Okresy k procvičení (<span id="mistakesCount">0</span>)</h3>
+        <div class="mistakes-list" id="mistakesList"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary hidden" id="btnPracticeMistakes">Procvičit chyby</button>
+        <button type="button" class="btn-primary" id="btnPlayAgain">Hrát znovu (77)</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data/okresy-svg.js?v=2"></script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>
