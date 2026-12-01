@@ -341,22 +341,27 @@
     );
   }
 
-  function zoomAt(factor, clientX, clientY) {
+  function clientToSvg(clientX, clientY) {
     const rect = els.svg.getBoundingClientRect();
     const viewBoxW = 1200;
     const viewBoxH = 700;
     const svgScale = Math.min(rect.width / viewBoxW, rect.height / viewBoxH);
     const offsetX = (rect.width - viewBoxW * svgScale) / 2;
     const offsetY = (rect.height - viewBoxH * svgScale) / 2;
+    return {
+      x: (clientX - rect.left - offsetX) / svgScale,
+      y: (clientY - rect.top - offsetY) / svgScale,
+      svgScale,
+    };
+  }
 
-    const ptX = (clientX - rect.left - offsetX) / svgScale;
-    const ptY = (clientY - rect.top - offsetY) / svgScale;
-
+  function zoomAt(factor, clientX, clientY) {
+    const pt = clientToSvg(clientX, clientY);
     const newScale = Math.max(1, Math.min(8, state.scale * factor));
     const ratio = newScale / state.scale;
 
-    state.tx = ptX - (ptX - state.tx) * ratio;
-    state.ty = ptY - (ptY - state.ty) * ratio;
+    state.tx = pt.x - (pt.x - state.tx) * ratio;
+    state.ty = pt.y - (pt.y - state.ty) * ratio;
     state.scale = newScale;
 
     if (state.scale <= 1.01) {
@@ -406,37 +411,112 @@
       { passive: false }
     );
 
-    els.svg.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
+    const activePointers = new Map();
+    let pinchState = null;
+
+    function beginSinglePan(pt) {
       state.isDragging = true;
-      state.dragMoved = 0;
-      state.dragStartX = e.clientX;
-      state.dragStartY = e.clientY;
+      state.dragStartX = pt.clientX;
+      state.dragStartY = pt.clientY;
       state.dragStartTx = state.tx;
       state.dragStartTy = state.ty;
       els.svg.classList.add("dragging");
-    });
+    }
 
-    window.addEventListener("pointermove", (e) => {
-      if (!state.isDragging) return;
-      const dx = e.clientX - state.dragStartX;
-      const dy = e.clientY - state.dragStartY;
-      state.dragMoved = Math.hypot(dx, dy);
+    function beginPinch() {
+      const pts = Array.from(activePointers.values());
+      if (pts.length < 2) return;
+      const [p1, p2] = pts;
+      const dist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+      const midClientX = (p1.clientX + p2.clientX) / 2;
+      const midClientY = (p1.clientY + p2.clientY) / 2;
+      pinchState = {
+        startDist: Math.max(dist, 1),
+        startMidSvg: clientToSvg(midClientX, midClientY),
+        startScale: state.scale,
+        startTx: state.tx,
+        startTy: state.ty,
+      };
+      state.isDragging = false;
+      state.dragMoved = 999;
+      els.svg.classList.remove("dragging");
+    }
 
-      if (state.scale > 1) {
-        const rect = els.svg.getBoundingClientRect();
-        const svgScale = Math.min(rect.width / 1200, rect.height / 700);
-        state.tx = state.dragStartTx + dx / svgScale;
-        state.ty = state.dragStartTy + dy / svgScale;
-        applyTransform();
+    els.svg.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+
+      if (activePointers.size === 1) {
+        state.dragMoved = 0;
+        pinchState = null;
+        beginSinglePan({ clientX: e.clientX, clientY: e.clientY });
+      } else if (activePointers.size === 2) {
+        beginPinch();
       }
     });
 
-    window.addEventListener("pointerup", () => {
-      if (!state.isDragging) return;
-      state.isDragging = false;
-      els.svg.classList.remove("dragging");
+    window.addEventListener("pointermove", (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+
+      if (activePointers.size === 2 && pinchState) {
+        const [p1, p2] = Array.from(activePointers.values());
+        const dist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+        const midSvg = clientToSvg(
+          (p1.clientX + p2.clientX) / 2,
+          (p1.clientY + p2.clientY) / 2
+        );
+        const newScale = Math.max(
+          1,
+          Math.min(8, pinchState.startScale * (dist / pinchState.startDist))
+        );
+        const ratio = newScale / pinchState.startScale;
+
+        state.scale = newScale;
+        state.tx = midSvg.x - (pinchState.startMidSvg.x - pinchState.startTx) * ratio;
+        state.ty = midSvg.y - (pinchState.startMidSvg.y - pinchState.startTy) * ratio;
+
+        if (state.scale <= 1.01) {
+          state.scale = 1;
+          state.tx = 0;
+          state.ty = 0;
+        }
+        applyTransform();
+        return;
+      }
+
+      if (activePointers.size === 1 && state.isDragging) {
+        const dx = e.clientX - state.dragStartX;
+        const dy = e.clientY - state.dragStartY;
+        state.dragMoved = Math.max(state.dragMoved, Math.hypot(dx, dy));
+
+        if (state.scale > 1) {
+          const { svgScale } = clientToSvg(e.clientX, e.clientY);
+          state.tx = state.dragStartTx + dx / svgScale;
+          state.ty = state.dragStartTy + dy / svgScale;
+          applyTransform();
+        }
+      }
     });
+
+    function endPointer(e) {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+
+      if (activePointers.size === 1) {
+        pinchState = null;
+        const remaining = Array.from(activePointers.values())[0];
+        beginSinglePan(remaining);
+        state.dragMoved = 999;
+      } else if (activePointers.size === 0) {
+        pinchState = null;
+        state.isDragging = false;
+        els.svg.classList.remove("dragging");
+      }
+    }
+
+    window.addEventListener("pointerup", endPointer);
+    window.addEventListener("pointercancel", endPointer);
   }
 
   function init() {
