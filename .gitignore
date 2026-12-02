@@ -1,4 +1,7 @@
 data/okresy.json
 data/okresy-svg.json
+admin.html
+admin_app.pyw
+admin_db.json
 .DS_Store
 Thumbs.db

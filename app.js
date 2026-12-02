@@ -3,7 +3,13 @@
 
   const SVG_NS = "http://www.w3.org/2000/svg";
   const MAX_ATTEMPTS = 3;
+  const FREE_DAILY_LIMIT = 15;
+  const ADMIN_PIN = "2026";
   const RECORDS_KEY = "cz_okresy_records_v1";
+  const USER_ID_KEY = "cz_okresy_uid_v1";
+  const QUOTA_KEY = "cz_okresy_quota_v1";
+  const APPROVED_USERS_KEY = "cz_okresy_approved_v1";
+  const PRO_KEY = "cz_okresy_pro_v1";
 
   const state = {
     allOkresy: [],
@@ -76,6 +82,28 @@
     mistakesList: document.getElementById("mistakesList"),
     btnPracticeMistakes: document.getElementById("btnPracticeMistakes"),
     btnPlayAgain: document.getElementById("btnPlayAgain"),
+    // Menu, Pricing & Admin
+    mainMenuScreen: document.getElementById("mainMenuScreen"),
+    menuStatusBar: document.getElementById("menuStatusBar"),
+    menuPlanText: document.getElementById("menuPlanText"),
+    menuUserId: document.getElementById("menuUserId"),
+    btnStartPractice: document.getElementById("btnStartPractice"),
+    btnOpenPricing: document.getElementById("btnOpenPricing"),
+    btnMainMenu: document.getElementById("btnMainMenu"),
+    planPill: document.getElementById("planPill"),
+    planLabel: document.getElementById("planLabel"),
+    planValue: document.getElementById("planValue"),
+    pricingModal: document.getElementById("pricingModal"),
+    limitReachedBadge: document.getElementById("limitReachedBadge"),
+    btnPay50: document.getElementById("btnPay50"),
+    userIdBox: document.getElementById("userIdBox"),
+    paymentUserId: document.getElementById("paymentUserId"),
+    btnCopyUserId: document.getElementById("btnCopyUserId"),
+    accessCodeInput: document.getElementById("accessCodeInput"),
+    btnUnlockCode: document.getElementById("btnUnlockCode"),
+    unlockError: document.getElementById("unlockError"),
+    unlockSuccess: document.getElementById("unlockSuccess"),
+    btnClosePricing: document.getElementById("btnClosePricing"),
   };
 
   let feedbackTimeout = null;
@@ -109,6 +137,136 @@
     feedbackTimeout = setTimeout(() => {
       els.feedbackBanner.classList.remove("show");
     }, 2200);
+  }
+
+  function getTodayKey() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function getOrCreateUserId() {
+    let uid = localStorage.getItem(USER_ID_KEY);
+    if (!uid) {
+      uid = `USR-${Math.floor(1000 + Math.random() * 9000)}`;
+      localStorage.setItem(USER_ID_KEY, uid);
+    }
+    return uid;
+  }
+
+  function getApprovedUsers() {
+    try {
+      return JSON.parse(localStorage.getItem(APPROVED_USERS_KEY) || "[]");
+    } catch {
+      return [];
+    }
+  }
+
+  function saveApprovedUsers(list) {
+    localStorage.setItem(APPROVED_USERS_KEY, JSON.stringify(list));
+  }
+
+  function computeActivationCode(uid) {
+    let hash = 0;
+    for (let i = 0; i < uid.length; i++) {
+      hash = (hash * 31 + uid.charCodeAt(i)) % 10000;
+    }
+    return `CZ-${String(hash).padStart(4, "0")}`;
+  }
+
+  function isProActive() {
+    if (localStorage.getItem(PRO_KEY) === "1") return true;
+    const uid = getOrCreateUserId();
+    return getApprovedUsers().includes(uid);
+  }
+
+  function getQuotaState() {
+    const today = getTodayKey();
+    try {
+      const raw = JSON.parse(localStorage.getItem(QUOTA_KEY) || "{}");
+      if (raw.date === today && typeof raw.used === "number") {
+        return raw;
+      }
+    } catch {
+      // ignore
+    }
+    return { date: today, used: 0 };
+  }
+
+  function getRemainingFree() {
+    if (isProActive()) return Infinity;
+    const q = getQuotaState();
+    return Math.max(0, FREE_DAILY_LIMIT - q.used);
+  }
+
+  function consumeFreeQuota() {
+    if (isProActive()) return true;
+    const q = getQuotaState();
+    if (q.used >= FREE_DAILY_LIMIT) {
+      openPricingModal(true);
+      return false;
+    }
+    q.used += 1;
+    localStorage.setItem(QUOTA_KEY, JSON.stringify(q));
+    updatePlanUI();
+    if (q.used >= FREE_DAILY_LIMIT) {
+      setTimeout(() => openPricingModal(true), 450);
+    }
+    return true;
+  }
+
+  function updatePlanUI() {
+    const uid = getOrCreateUserId();
+    els.menuUserId.textContent = uid;
+    els.paymentUserId.textContent = uid;
+
+    if (isProActive()) {
+      els.planPill.classList.add("is-pro");
+      els.planLabel.textContent = "Doživotní";
+      els.planValue.textContent = "PRO";
+      els.menuStatusBar.classList.add("is-pro");
+      els.menuPlanText.innerHTML = "Doživotní přístup <strong>PRO</strong> je aktivní (77/77 bez limitu)";
+      return;
+    }
+
+    const rem = getRemainingFree();
+    els.planPill.classList.remove("is-pro");
+    els.planLabel.textContent = "Zdarma";
+    els.planValue.textContent = `${rem} / ${FREE_DAILY_LIMIT}`;
+    els.menuStatusBar.classList.remove("is-pro");
+    els.menuPlanText.innerHTML = `Tarif Zdarma · zbývá <strong>${rem} / ${FREE_DAILY_LIMIT}</strong> okresů dnes`;
+  }
+
+  function openPricingModal(limitReached = false) {
+    els.limitReachedBadge.classList.toggle("hidden", !limitReached);
+    els.unlockError.classList.add("hidden");
+    els.unlockSuccess.classList.toggle("hidden", !isProActive());
+    els.pricingModal.classList.remove("hidden");
+  }
+
+  function renderAdminUsers() {
+    const list = getApprovedUsers();
+    els.adminUsersCount.textContent = list.length;
+    els.adminUsersList.innerHTML = "";
+    if (list.length === 0) {
+      els.adminUsersList.innerHTML = '<div class="admin-user-row"><span>Zatím žádní uživatelé</span></div>';
+      return;
+    }
+    for (const uid of list) {
+      const row = document.createElement("div");
+      row.className = "admin-user-row";
+      const code = computeActivationCode(uid);
+      row.innerHTML = `<span><code>${uid}</code> · kód: <code>${code}</code></span>`;
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "btn-remove-uid";
+      rm.textContent = "Odebrat";
+      rm.addEventListener("click", () => {
+        saveApprovedUsers(getApprovedUsers().filter((x) => x !== uid));
+        renderAdminUsers();
+        updatePlanUI();
+      });
+      row.appendChild(rm);
+      els.adminUsersList.appendChild(row);
+    }
   }
 
   // Records (localStorage)
@@ -384,6 +542,10 @@
 
   function handleReverseChoice(chosenId, btnEl) {
     if (state.awaitingNextAfterReveal || state.currentIndex >= state.queue.length) return;
+    if (!isProActive() && getRemainingFree() <= 0) {
+      openPricingModal(true);
+      return;
+    }
     const target = state.queue[state.currentIndex];
     state.totalClicks += 1;
 
@@ -400,6 +562,7 @@
 
       state.currentIndex += 1;
       updateStatsUI();
+      consumeFreeQuota();
       showCurrentTarget();
       return;
     }
@@ -446,6 +609,10 @@
 
     if (state.gameMode === "reverse") return;
     if (state.currentIndex >= state.queue.length) return;
+    if (!isProActive() && getRemainingFree() <= 0) {
+      openPricingModal(true);
+      return;
+    }
 
     const target = state.queue[state.currentIndex];
 
@@ -470,6 +637,7 @@
 
       state.currentIndex += 1;
       updateStatsUI();
+      consumeFreeQuota();
       showCurrentTarget();
       return;
     }
@@ -513,6 +681,7 @@
     }
     state.currentIndex += 1;
     updateStatsUI();
+    consumeFreeQuota();
     showCurrentTarget();
   }
 
@@ -622,6 +791,55 @@
   }
 
   function bindEvents() {
+    els.btnStartPractice.addEventListener("click", () => {
+      els.mainMenuScreen.classList.add("hidden");
+      startGame();
+    });
+    els.btnMainMenu.addEventListener("click", () => {
+      stopTimer();
+      updatePlanUI();
+      els.mainMenuScreen.classList.remove("hidden");
+    });
+    els.btnOpenPricing.addEventListener("click", () => openPricingModal(false));
+    els.planPill.addEventListener("click", () => openPricingModal(false));
+    els.btnClosePricing.addEventListener("click", () => {
+      els.pricingModal.classList.add("hidden");
+    });
+
+    els.btnPay50.addEventListener("click", () => {
+      els.paymentUserId.textContent = getOrCreateUserId();
+      els.userIdBox.classList.remove("hidden");
+    });
+
+    els.btnCopyUserId.addEventListener("click", async () => {
+      const uid = getOrCreateUserId();
+      try {
+        await navigator.clipboard.writeText(uid);
+        els.btnCopyUserId.textContent = "Zkopírováno!";
+        setTimeout(() => {
+          els.btnCopyUserId.textContent = "Kopírovat";
+        }, 1600);
+      } catch {
+        els.btnCopyUserId.textContent = uid;
+      }
+    });
+
+    els.btnUnlockCode.addEventListener("click", () => {
+      const code = els.accessCodeInput.value.trim().toUpperCase();
+      const uid = getOrCreateUserId();
+      const expectedCode = computeActivationCode(uid);
+      if (code === expectedCode) {
+        localStorage.setItem(PRO_KEY, "1");
+        els.unlockError.classList.add("hidden");
+        els.unlockSuccess.classList.remove("hidden");
+        els.limitReachedBadge.classList.add("hidden");
+        updatePlanUI();
+      } else {
+        els.unlockSuccess.classList.add("hidden");
+        els.unlockError.classList.remove("hidden");
+      }
+    });
+
     els.gmFind.addEventListener("click", () => setGameMode("find"));
     els.gmReverse.addEventListener("click", () => setGameMode("reverse"));
     els.gmAtlas.addEventListener("click", () => setGameMode("atlas"));
@@ -793,6 +1011,7 @@
     populateKrajeSelect();
     renderMap();
     bindEvents();
+    updatePlanUI();
     setDifficulty("easy");
     setGameMode("find");
   }
