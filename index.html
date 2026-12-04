@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <!-- Hlavní menu -->
@@ -101,7 +101,8 @@
       <div class="hud-toolbar" aria-label="Nastavení hry">
         <div class="toolbar-group">
           <div class="segmented" role="group" aria-label="Režim">
-            <button type="button" class="seg-btn active" data-gamemode="find" id="gmFind">Najdi na mapě</button>
+            <button type="button" class="seg-btn active" data-gamemode="find" id="gmFind">Najdi okres</button>
+            <button type="button" class="seg-btn" data-gamemode="city" id="gmCity">Najdi město</button>
             <button type="button" class="seg-btn" data-gamemode="reverse" id="gmReverse">Poznej okres</button>
             <button type="button" class="seg-btn" data-gamemode="atlas" id="gmAtlas">Atlas</button>
           </div>
@@ -203,6 +204,6 @@
   </div>
 
   <script src="data/okresy-svg.js?v=3"></script>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

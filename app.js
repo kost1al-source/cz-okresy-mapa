@@ -58,6 +58,7 @@
     reverseOptions: document.getElementById("reverseOptions"),
     statsGroup: document.getElementById("statsGroup"),
     gmFind: document.getElementById("gmFind"),
+    gmCity: document.getElementById("gmCity"),
     gmReverse: document.getElementById("gmReverse"),
     gmAtlas: document.getElementById("gmAtlas"),
     difficultyGroup: document.getElementById("difficultyGroup"),
@@ -231,6 +232,18 @@
         const cg = document.createElementNS(SVG_NS, "g");
         cg.setAttribute("class", "city-group");
 
+        const hit = document.createElementNS(SVG_NS, "circle");
+        hit.setAttribute("cx", ok.city.x);
+        hit.setAttribute("cy", ok.city.y);
+        hit.setAttribute("r", "8.5");
+        hit.setAttribute("class", "city-hit");
+        hit.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (state.dragMoved > 5) return;
+          handleCityClick(ok.id);
+        });
+        cg.appendChild(hit);
+
         const dot = document.createElementNS(SVG_NS, "circle");
         dot.setAttribute("cx", ok.city.x);
         dot.setAttribute("cy", ok.city.y);
@@ -240,7 +253,7 @@
 
         const cityText = document.createElementNS(SVG_NS, "text");
         cityText.setAttribute("x", ok.city.x);
-        cityText.setAttribute("y", ok.city.y + 6.5);
+        cityText.setAttribute("y", ok.city.y + 6.8);
         cityText.setAttribute("class", "city-label");
         cityText.textContent =
           ok.city.name === "Brandýs nad Labem-Stará Boleslav"
@@ -264,13 +277,40 @@
     }
   }
 
+  const satTileCache = new Map();
+  let satDebounceTimer = null;
+
+  function createSatTileElement(z, tx, ty, minNx, minNy, scale, xOffset, yOffset) {
+    const key = `${z}/${tx}/${ty}`;
+    if (satTileCache.has(key)) {
+      return satTileCache.get(key);
+    }
+    const n = Math.pow(2, z);
+    const x = (tx / n - minNx) * scale + xOffset;
+    const y = (ty / n - minNy) * scale + yOffset;
+    const w = (1 / n) * scale;
+    const h = (1 / n) * scale;
+
+    const img = document.createElementNS(SVG_NS, "image");
+    img.setAttribute("x", x.toFixed(2));
+    img.setAttribute("y", y.toFixed(2));
+    img.setAttribute("width", (w + 0.6).toFixed(2));
+    img.setAttribute("height", (h + 0.6).toFixed(2));
+    img.setAttribute("preserveAspectRatio", "none");
+    img.setAttribute(
+      "href",
+      `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`
+    );
+    satTileCache.set(key, img);
+    return img;
+  }
+
   function renderSatelliteTiles(force = false) {
     if (!state.satelit || !state.mercator) return;
 
     const z = state.scale >= 4.2 ? 10 : state.scale >= 2.0 ? 9 : 8;
     const { minNx, minNy, scale, xOffset, yOffset } = state.mercator;
 
-    // Visible SVG viewBox bounds
     const visLeft = Math.max(0, -state.tx / state.scale);
     const visTop = Math.max(0, -state.ty / state.scale);
     const visRight = Math.min(1200, (1200 - state.tx) / state.scale);
@@ -291,27 +331,23 @@
     if (!force && state.lastSatZoom === tileKey) return;
     state.lastSatZoom = tileKey;
 
-    els.satTilesLayer.innerHTML = "";
+    const frag = document.createDocumentFragment();
     for (let tx = txMin; tx <= txMax; tx++) {
       for (let ty = tyMin; ty <= tyMax; ty++) {
-        const x = (tx / n - minNx) * scale + xOffset;
-        const y = (ty / n - minNy) * scale + yOffset;
-        const w = (1 / n) * scale;
-        const h = (1 / n) * scale;
-
-        const img = document.createElementNS(SVG_NS, "image");
-        img.setAttribute("x", x.toFixed(2));
-        img.setAttribute("y", y.toFixed(2));
-        img.setAttribute("width", (w + 0.6).toFixed(2));
-        img.setAttribute("height", (h + 0.6).toFixed(2));
-        img.setAttribute("preserveAspectRatio", "none");
-        img.setAttribute(
-          "href",
-          `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`
+        frag.appendChild(
+          createSatTileElement(z, tx, ty, minNx, minNy, scale, xOffset, yOffset)
         );
-        els.satTilesLayer.appendChild(img);
       }
     }
+    els.satTilesLayer.replaceChildren(frag);
+  }
+
+  function scheduleSatelliteTiles() {
+    if (!state.satelit) return;
+    clearTimeout(satDebounceTimer);
+    satDebounceTimer = setTimeout(() => {
+      renderSatelliteTiles();
+    }, 120);
   }
 
   function startTimer() {
@@ -333,8 +369,10 @@
   }
 
   function syncMapAppearance() {
-    const forceHardLabels = state.gameMode === "reverse" || state.difficulty === "hard";
+    const forceHardLabels =
+      state.gameMode === "reverse" || state.difficulty === "hard";
     els.svg.classList.toggle("mode-hard", forceHardLabels);
+    els.svg.classList.toggle("city-quiz-mode", state.gameMode === "city");
     els.svg.classList.toggle("kraj-colors", state.krajColors);
     els.svg.classList.toggle("sat-mode", state.satelit);
     els.satTilesLayer.classList.toggle("hidden", !state.satelit);
@@ -376,6 +414,9 @@
     for (const ok of state.allOkresy) {
       ok.pathEl.className.baseVal = "okres-path";
       ok.labelEl.className.baseVal = "okres-label";
+      if (ok.cityGroupEl) {
+        ok.cityGroupEl.className.baseVal = "city-group";
+      }
     }
 
     syncMapAppearance();
@@ -449,6 +490,10 @@
       els.reverseOptions.classList.remove("hidden");
       target.pathEl.classList.add("reverse-target");
       buildReverseOptions(target);
+    } else if (state.gameMode === "city") {
+      els.targetLabel.textContent = "Najdi město";
+      els.targetName.textContent = target.city ? target.city.name : target.name;
+      els.reverseOptions.classList.add("hidden");
     } else {
       els.targetLabel.textContent = "Najdi okres";
       els.targetName.textContent = target.name;
@@ -603,11 +648,81 @@
     }
   }
 
+  function handleCityClick(clickedId) {
+    if (state.gameMode !== "city") return;
+    if (state.currentIndex >= state.queue.length) return;
+
+    const target = state.queue[state.currentIndex];
+    const clicked = state.byId.get(clickedId);
+    if (!clicked || !clicked.cityGroupEl) return;
+
+    if (state.awaitingNextAfterReveal) {
+      if (clickedId === target.id) {
+        advanceToNext();
+      }
+      return;
+    }
+
+    state.totalClicks += 1;
+
+    if (clickedId === target.id) {
+      state.correctClicks += 1;
+      if (state.attemptsLeft === MAX_ATTEMPTS) {
+        state.firstTryHits += 1;
+      }
+      state.resolvedIds.add(target.id);
+      target.cityGroupEl.classList.add("city-found");
+      const cname = target.city ? target.city.name : target.name;
+      showFeedback(`Správně! ${cname} (${target.kraj})`, "is-ok");
+
+      state.currentIndex += 1;
+      updateStatsUI();
+      showCurrentTarget();
+      return;
+    }
+
+    state.attemptsLeft -= 1;
+    state.mistakeIds.add(target.id);
+    updateAttemptsDots();
+    updateStatsUI();
+
+    clicked.cityGroupEl.classList.add("city-wrong");
+    setTimeout(() => {
+      clicked.cityGroupEl.classList.remove("city-wrong");
+    }, 550);
+
+    const wrongName = clicked.city ? clicked.city.name : clicked.name;
+    if (state.attemptsLeft > 0) {
+      const pokusWord = state.attemptsLeft === 1 ? "pokus" : "pokusy";
+      showFeedback(
+        `To je ${wrongName}. Zbývají ${state.attemptsLeft} ${pokusWord}.`,
+        "is-err"
+      );
+    } else {
+      state.awaitingNextAfterReveal = true;
+      state.revealedIds.add(target.id);
+      if (target.cityGroupEl) {
+        target.cityGroupEl.classList.add("city-hint");
+      }
+      els.targetCard.classList.add("revealed-state");
+      els.nextAfterRevealBtn.classList.remove("hidden");
+      const rightName = target.city ? target.city.name : target.name;
+      showFeedback(
+        `Nápověda: ${rightName} je zvýrazněné žlutě. Klikni na bod nebo na „Další okres“.`,
+        "is-hint"
+      );
+    }
+  }
+
   function advanceToNext() {
     const target = state.queue[state.currentIndex];
     if (target) {
       target.pathEl.classList.remove("hint-target");
       target.pathEl.classList.add("revealed");
+      if (target.cityGroupEl) {
+        target.cityGroupEl.classList.remove("city-hint");
+        target.cityGroupEl.classList.add("city-revealed");
+      }
     }
     state.currentIndex += 1;
     updateStatsUI();
@@ -667,7 +782,9 @@
     state.difficulty = diff;
     els.btnEasy.classList.toggle("active", diff === "easy");
     els.btnHard.classList.toggle("active", diff === "hard");
-    if (diff === "hard" && state.gameMode !== "atlas") {
+    if (state.gameMode === "city") {
+      setShowCities(true);
+    } else if (diff === "hard" && state.gameMode !== "atlas") {
       setShowCities(false);
     } else if (diff === "easy") {
       setShowCities(true);
@@ -680,12 +797,13 @@
   function setGameMode(gm) {
     state.gameMode = gm;
     els.gmFind.classList.toggle("active", gm === "find");
+    els.gmCity.classList.toggle("active", gm === "city");
     els.gmReverse.classList.toggle("active", gm === "reverse");
     els.gmAtlas.classList.toggle("active", gm === "atlas");
     els.difficultyGroup.classList.toggle("hidden", gm === "reverse");
     if (gm === "reverse") {
       setShowCities(false);
-    } else if (gm === "atlas") {
+    } else if (gm === "atlas" || gm === "city") {
       setShowCities(true);
     }
     startGame();
@@ -698,7 +816,7 @@
       `translate(${state.tx.toFixed(2)}, ${state.ty.toFixed(2)}) scale(${state.scale.toFixed(4)})`
     );
     if (state.satelit) {
-      renderSatelliteTiles();
+      scheduleSatelliteTiles();
     }
   }
 
@@ -751,6 +869,7 @@
     });
 
     els.gmFind.addEventListener("click", () => setGameMode("find"));
+    els.gmCity.addEventListener("click", () => setGameMode("city"));
     els.gmReverse.addEventListener("click", () => setGameMode("reverse"));
     els.gmAtlas.addEventListener("click", () => setGameMode("atlas"));
 
