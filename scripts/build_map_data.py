@@ -194,7 +194,7 @@ def main():
         for poly in iter_rings(feat["geometry"]):
             for r_idx, ring in enumerate(poly):
                 svg_pts = [to_svg(lon, lat) for lon, lat in ring]
-                simplified = rdp(svg_pts, 0.65)
+                simplified = rdp(svg_pts, 0.35)
                 if len(simplified) < 3:
                     continue
                 if simplified[0] != simplified[-1]:

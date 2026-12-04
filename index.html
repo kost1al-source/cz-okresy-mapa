@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <!-- Hlavní menu -->
@@ -144,14 +144,12 @@
       <div class="feedback-banner" id="feedbackBanner" role="status" aria-live="polite"></div>
 
       <div class="map-zoom-layer" id="mapZoomLayer">
-        <div class="map-canvas-box" id="mapCanvasBox">
-          <div class="sat-tiles-layer hidden" id="satTilesLayer" aria-hidden="true"></div>
-          <svg id="czMap" class="cz-map" viewBox="0 0 1200 700" preserveAspectRatio="none" aria-label="Interaktivní mapa okresů České republiky">
-            <g id="okresyLayer"></g>
-            <g id="citiesLayer"></g>
-            <g id="labelsLayer"></g>
-          </svg>
-        </div>
+        <div class="sat-tiles-layer hidden" id="satTilesLayer" aria-hidden="true"></div>
+        <svg id="czMap" class="cz-map" viewBox="0 0 1200 700" preserveAspectRatio="none" aria-label="Interaktivní mapa okresů České republiky">
+          <g id="okresyLayer"></g>
+          <g id="citiesLayer"></g>
+          <g id="labelsLayer"></g>
+        </svg>
       </div>
 
       <div class="zoom-controls" aria-label="Přiblížení mapy">
@@ -205,7 +203,7 @@
     </div>
   </div>
 
-  <script src="data/okresy-svg.js?v=3"></script>
-  <script src="app.js?v=13"></script>
+  <script src="data/okresy-svg.js?v=4"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

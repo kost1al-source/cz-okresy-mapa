@@ -46,7 +46,6 @@
     svg: document.getElementById("czMap"),
     mapStage: document.getElementById("mapStage"),
     mapZoomLayer: document.getElementById("mapZoomLayer"),
-    mapCanvasBox: document.getElementById("mapCanvasBox"),
     satTilesLayer: document.getElementById("satTilesLayer"),
     okresyLayer: document.getElementById("okresyLayer"),
     citiesLayer: document.getElementById("citiesLayer"),
@@ -280,7 +279,8 @@
   }
 
   const satTileCache = new Map();
-  let satDebounceTimer = null;
+  let commitTimer = null;
+  const committedView = { scale: 1, tx: 0, ty: 0 };
 
   function layoutMapBox() {
     const rect = els.mapStage.getBoundingClientRect();
@@ -290,49 +290,62 @@
     const h = 700 * s;
     const left = (rect.width - w) / 2;
     const top = (rect.height - h) / 2;
-    els.mapCanvasBox.style.width = `${w}px`;
-    els.mapCanvasBox.style.height = `${h}px`;
-    els.mapCanvasBox.style.left = `${left}px`;
-    els.mapCanvasBox.style.top = `${top}px`;
-    state.boxRect = { left, top, w, h, s };
+    state.boxRect = {
+      left,
+      top,
+      w,
+      h,
+      s,
+      stageW: rect.width,
+      stageH: rect.height,
+    };
+    commitView();
   }
 
-  function createSatTileElement(z, tx, ty, minNx, minNy, scale, xOffset, yOffset) {
+  function getSatTileElement(z, tx, ty) {
     const key = `${z}/${tx}/${ty}`;
     if (satTileCache.has(key)) {
       return satTileCache.get(key);
     }
-    const n = Math.pow(2, z);
-    const x = (tx / n - minNx) * scale + xOffset;
-    const y = (ty / n - minNy) * scale + yOffset;
-    const w = (1 / n) * scale;
-    const h = (1 / n) * scale;
-
     const img = document.createElement("img");
     img.className = "sat-tile-img";
     img.alt = "";
     img.decoding = "async";
-    img.style.left = `${((x / 1200) * 100).toFixed(4)}%`;
-    img.style.top = `${((y / 700) * 100).toFixed(4)}%`;
-    img.style.width = `${(((w + 0.8) / 1200) * 100).toFixed(4)}%`;
-    img.style.height = `${(((h + 0.8) / 700) * 100).toFixed(4)}%`;
     img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`;
     satTileCache.set(key, img);
     return img;
   }
 
-  function renderSatelliteTiles(force = false) {
-    if (!state.satelit || !state.mercator) return;
+  function renderSatelliteTiles() {
+    if (!state.satelit || !state.mercator || !state.boxRect) return;
 
-    const z = state.scale >= 4.2 ? 10 : state.scale >= 2.0 ? 9 : 8;
+    const z =
+      committedView.scale >= 5.0
+        ? 11
+        : committedView.scale >= 2.8
+          ? 10
+          : committedView.scale >= 1.5
+            ? 9
+            : 8;
     const { minNx, minNy, scale, xOffset, yOffset } = state.mercator;
+    const box = state.boxRect;
 
-    const box = state.boxRect || { left: 0, top: 0, w: 1200, h: 700, s: 1 };
-    const stageRect = els.mapStage.getBoundingClientRect();
-    const visLeft = Math.max(0, ((-state.tx / state.scale) - box.left) / box.s);
-    const visTop = Math.max(0, ((-state.ty / state.scale) - box.top) / box.s);
-    const visRight = Math.min(1200, (((stageRect.width - state.tx) / state.scale) - box.left) / box.s);
-    const visBottom = Math.min(700, (((stageRect.height - state.ty) / state.scale) - box.top) / box.s);
+    const visLeft = Math.max(
+      0,
+      (-committedView.tx / committedView.scale - box.left) / box.s
+    );
+    const visTop = Math.max(
+      0,
+      (-committedView.ty / committedView.scale - box.top) / box.s
+    );
+    const visRight = Math.min(
+      1200,
+      ((box.stageW - committedView.tx) / committedView.scale - box.left) / box.s
+    );
+    const visBottom = Math.min(
+      700,
+      ((box.stageH - committedView.ty) / committedView.scale - box.top) / box.s
+    );
 
     const n = Math.pow(2, z);
     const nx0 = (visLeft - xOffset) / scale + minNx;
@@ -345,27 +358,25 @@
     const tyMin = Math.max(0, Math.floor(ny0 * n) - 1);
     const tyMax = Math.min(n - 1, Math.floor(ny1 * n) + 1);
 
-    const tileKey = `${z}:${txMin}:${txMax}:${tyMin}:${tyMax}`;
-    if (!force && state.lastSatZoom === tileKey) return;
-    state.lastSatZoom = tileKey;
-
     const frag = document.createDocumentFragment();
+    const pxPerSvg = box.s * committedView.scale;
+
     for (let tx = txMin; tx <= txMax; tx++) {
       for (let ty = tyMin; ty <= tyMax; ty++) {
-        frag.appendChild(
-          createSatTileElement(z, tx, ty, minNx, minNy, scale, xOffset, yOffset)
-        );
+        const svgX = (tx / n - minNx) * scale + xOffset;
+        const svgY = (ty / n - minNy) * scale + yOffset;
+        const svgW = (1 / n) * scale;
+        const svgH = (1 / n) * scale;
+
+        const img = getSatTileElement(z, tx, ty);
+        img.style.left = `${(committedView.tx + (box.left + svgX * box.s) * committedView.scale).toFixed(1)}px`;
+        img.style.top = `${(committedView.ty + (box.top + svgY * box.s) * committedView.scale).toFixed(1)}px`;
+        img.style.width = `${(svgW * pxPerSvg + 1).toFixed(1)}px`;
+        img.style.height = `${(svgH * pxPerSvg + 1).toFixed(1)}px`;
+        frag.appendChild(img);
       }
     }
     els.satTilesLayer.replaceChildren(frag);
-  }
-
-  function scheduleSatelliteTiles() {
-    if (!state.satelit) return;
-    clearTimeout(satDebounceTimer);
-    satDebounceTimer = setTimeout(() => {
-      renderSatelliteTiles();
-    }, 160);
   }
 
   function startTimer() {
@@ -827,12 +838,44 @@
     startGame();
   }
 
-  // Pan & Zoom helpers (GPU translate3d on #mapZoomLayer)
-  function applyTransform() {
-    els.mapZoomLayer.style.transform = `translate3d(${state.tx.toFixed(1)}px, ${state.ty.toFixed(1)}px, 0) scale(${state.scale.toFixed(4)})`;
+  // Pan & Zoom helpers: 60fps GPU translate3d during gesture, then razor-sharp viewBox commit
+  function commitView() {
+    if (!state.boxRect) return;
+    committedView.scale = state.scale;
+    committedView.tx = state.tx;
+    committedView.ty = state.ty;
+
+    els.mapZoomLayer.style.transform = "translate3d(0px, 0px, 0) scale(1)";
+
+    const { left, top, s, stageW, stageH } = state.boxRect;
+    const vbX = (-committedView.tx / committedView.scale - left) / s;
+    const vbY = (-committedView.ty / committedView.scale - top) / s;
+    const vbW = stageW / (committedView.scale * s);
+    const vbH = stageH / (committedView.scale * s);
+    els.svg.setAttribute(
+      "viewBox",
+      `${vbX.toFixed(2)} ${vbY.toFixed(2)} ${vbW.toFixed(2)} ${vbH.toFixed(2)}`
+    );
+
     if (state.satelit) {
-      scheduleSatelliteTiles();
+      renderSatelliteTiles();
     }
+  }
+
+  function applyTransform(immediateCommit = false) {
+    if (immediateCommit) {
+      clearTimeout(commitTimer);
+      commitView();
+      return;
+    }
+
+    const relScale = state.scale / committedView.scale;
+    const relTx = state.tx - committedView.tx * relScale;
+    const relTy = state.ty - committedView.ty * relScale;
+    els.mapZoomLayer.style.transform = `translate3d(${relTx.toFixed(1)}px, ${relTy.toFixed(1)}px, 0) scale(${relScale.toFixed(4)})`;
+
+    clearTimeout(commitTimer);
+    commitTimer = setTimeout(commitView, 95);
   }
 
   function clientToStage(clientX, clientY) {
@@ -843,7 +886,7 @@
     };
   }
 
-  function zoomAt(factor, clientX, clientY) {
+  function zoomAt(factor, clientX, clientY, immediate = false) {
     const pt = clientToStage(clientX, clientY);
     const newScale = Math.max(1, Math.min(8, state.scale * factor));
     const ratio = newScale / state.scale;
@@ -857,14 +900,14 @@
       state.tx = 0;
       state.ty = 0;
     }
-    applyTransform();
+    applyTransform(immediate);
   }
 
   function resetZoom() {
     state.scale = 1;
     state.tx = 0;
     state.ty = 0;
-    applyTransform();
+    applyTransform(true);
   }
 
   function bindEvents() {
@@ -921,11 +964,11 @@
 
     els.zoomIn.addEventListener("click", () => {
       const rect = els.mapStage.getBoundingClientRect();
-      zoomAt(1.35, rect.left + rect.width / 2, rect.top + rect.height / 2);
+      zoomAt(1.35, rect.left + rect.width / 2, rect.top + rect.height / 2, true);
     });
     els.zoomOut.addEventListener("click", () => {
       const rect = els.mapStage.getBoundingClientRect();
-      zoomAt(1 / 1.35, rect.left + rect.width / 2, rect.top + rect.height / 2);
+      zoomAt(1 / 1.35, rect.left + rect.width / 2, rect.top + rect.height / 2, true);
     });
     els.zoomReset.addEventListener("click", resetZoom);
 

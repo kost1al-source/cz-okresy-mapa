@@ -1461,5 +1461,5 @@ body {
 }
 
 .okres-path {
-  vector-effect: auto;
+  vector-effect: non-scaling-stroke;
 }
