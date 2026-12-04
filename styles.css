@@ -1248,3 +1248,97 @@ body {
 .btn-remove-uid:hover {
   background: #fecaca;
 }
+
+/* Satellite Mode & City Dots */
+.cz-map.sat-mode .okres-path {
+  fill: rgba(15, 23, 42, 0.08) !important;
+  stroke: rgba(255, 255, 255, 0.78);
+  stroke-width: 1.1;
+}
+
+.cz-map.sat-mode .okres-path:hover {
+  fill: rgba(59, 130, 246, 0.28) !important;
+  stroke: #93c5fd;
+  stroke-width: 1.8;
+}
+
+.cz-map.sat-mode .okres-path.found {
+  fill: rgba(34, 197, 94, 0.42) !important;
+  stroke: #86efac;
+}
+
+.cz-map.sat-mode .okres-path.revealed {
+  fill: rgba(245, 158, 11, 0.45) !important;
+  stroke: #fde047;
+}
+
+.cz-map.sat-mode .okres-path.hint-target {
+  fill: rgba(250, 204, 21, 0.58) !important;
+  stroke: #fef08a;
+}
+
+.cz-map.sat-mode .okres-path.reverse-target {
+  fill: rgba(59, 130, 246, 0.52) !important;
+  stroke: #bfdbfe;
+}
+
+.cz-map.sat-mode .okres-path.wrong-flash {
+  fill: rgba(239, 68, 68, 0.55) !important;
+  stroke: #fecaca !important;
+}
+
+.cz-map.sat-mode .okres-path.dimmed {
+  fill: rgba(15, 23, 42, 0.52) !important;
+  stroke: rgba(255, 255, 255, 0.25);
+  opacity: 0.8;
+}
+
+.cz-map.sat-mode .okres-label {
+  fill: #ffffff;
+  stroke: rgba(15, 23, 42, 0.9);
+  stroke-width: 3.4px;
+}
+
+.cz-map.sat-mode .okres-label.label-visible {
+  fill: #bbf7d0;
+}
+
+.cz-map.sat-mode .okres-label.label-revealed {
+  fill: #fde68a;
+}
+
+/* City Dots & Small City Labels */
+.city-dot {
+  fill: #dc2626;
+  stroke: #ffffff;
+  stroke-width: 1.1;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.city-label {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 4.5px;
+  font-weight: 700;
+  fill: #991b1b;
+  text-anchor: middle;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.92);
+  stroke-width: 2.2px;
+  stroke-linejoin: round;
+}
+
+.cz-map.sat-mode .city-dot {
+  fill: #f97316;
+  stroke: #ffffff;
+}
+
+.cz-map.sat-mode .city-label {
+  fill: #ffedd5;
+  stroke: rgba(15, 23, 42, 0.92);
+}
+
+.city-group.dimmed {
+  opacity: 0.2;
+}

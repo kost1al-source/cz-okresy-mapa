@@ -13,6 +13,10 @@
     difficulty: "easy", // "easy" | "hard"
     krajFilter: "ALL", // "ALL" | nuts3
     krajColors: false,
+    showCities: true,
+    satelit: false,
+    mercator: null,
+    lastSatZoom: null,
     queue: [],
     currentIndex: 0,
     attemptsLeft: MAX_ATTEMPTS,
@@ -41,7 +45,9 @@
   const els = {
     svg: document.getElementById("czMap"),
     viewport: document.getElementById("mapViewport"),
+    satTilesLayer: document.getElementById("satTilesLayer"),
     okresyLayer: document.getElementById("okresyLayer"),
+    citiesLayer: document.getElementById("citiesLayer"),
     labelsLayer: document.getElementById("labelsLayer"),
     bestRecordBadge: document.getElementById("bestRecordBadge"),
     targetCard: document.getElementById("targetCard"),
@@ -59,6 +65,8 @@
     btnHard: document.getElementById("btnHard"),
     krajSelect: document.getElementById("krajSelect"),
     btnKrajColors: document.getElementById("btnKrajColors"),
+    btnShowCities: document.getElementById("btnShowCities"),
+    btnSatelit: document.getElementById("btnSatelit"),
     btnReset: document.getElementById("btnReset"),
     statProgress: document.getElementById("statProgress"),
     statAccuracy: document.getElementById("statAccuracy"),
@@ -193,6 +201,7 @@
 
   function renderMap() {
     els.okresyLayer.innerHTML = "";
+    els.citiesLayer.innerHTML = "";
     els.labelsLayer.innerHTML = "";
 
     for (const ok of state.allOkresy) {
@@ -218,6 +227,31 @@
       ok.pathEl = path;
       els.okresyLayer.appendChild(path);
 
+      if (ok.city) {
+        const cg = document.createElementNS(SVG_NS, "g");
+        cg.setAttribute("class", "city-group");
+
+        const dot = document.createElementNS(SVG_NS, "circle");
+        dot.setAttribute("cx", ok.city.x);
+        dot.setAttribute("cy", ok.city.y);
+        dot.setAttribute("r", "2.1");
+        dot.setAttribute("class", "city-dot");
+        cg.appendChild(dot);
+
+        const cityText = document.createElementNS(SVG_NS, "text");
+        cityText.setAttribute("x", ok.city.x);
+        cityText.setAttribute("y", ok.city.y + 6.5);
+        cityText.setAttribute("class", "city-label");
+        cityText.textContent =
+          ok.city.name === "Brandýs nad Labem-Stará Boleslav"
+            ? "Brandýs n. L."
+            : ok.city.name;
+        cg.appendChild(cityText);
+
+        ok.cityGroupEl = cg;
+        els.citiesLayer.appendChild(cg);
+      }
+
       const label = document.createElementNS(SVG_NS, "text");
       label.setAttribute("x", ok.cx);
       label.setAttribute("y", ok.cy);
@@ -227,6 +261,56 @@
 
       ok.labelEl = label;
       els.labelsLayer.appendChild(label);
+    }
+  }
+
+  function renderSatelliteTiles(force = false) {
+    if (!state.satelit || !state.mercator) return;
+
+    const z = state.scale >= 4.2 ? 10 : state.scale >= 2.0 ? 9 : 8;
+    const { minNx, minNy, scale, xOffset, yOffset } = state.mercator;
+
+    // Visible SVG viewBox bounds
+    const visLeft = Math.max(0, -state.tx / state.scale);
+    const visTop = Math.max(0, -state.ty / state.scale);
+    const visRight = Math.min(1200, (1200 - state.tx) / state.scale);
+    const visBottom = Math.min(700, (700 - state.ty) / state.scale);
+
+    const n = Math.pow(2, z);
+    const nx0 = (visLeft - xOffset) / scale + minNx;
+    const nx1 = (visRight - xOffset) / scale + minNx;
+    const ny0 = (visTop - yOffset) / scale + minNy;
+    const ny1 = (visBottom - yOffset) / scale + minNy;
+
+    const txMin = Math.max(0, Math.floor(nx0 * n) - 1);
+    const txMax = Math.min(n - 1, Math.floor(nx1 * n) + 1);
+    const tyMin = Math.max(0, Math.floor(ny0 * n) - 1);
+    const tyMax = Math.min(n - 1, Math.floor(ny1 * n) + 1);
+
+    const tileKey = `${z}:${txMin}:${txMax}:${tyMin}:${tyMax}`;
+    if (!force && state.lastSatZoom === tileKey) return;
+    state.lastSatZoom = tileKey;
+
+    els.satTilesLayer.innerHTML = "";
+    for (let tx = txMin; tx <= txMax; tx++) {
+      for (let ty = tyMin; ty <= tyMax; ty++) {
+        const x = (tx / n - minNx) * scale + xOffset;
+        const y = (ty / n - minNy) * scale + yOffset;
+        const w = (1 / n) * scale;
+        const h = (1 / n) * scale;
+
+        const img = document.createElementNS(SVG_NS, "image");
+        img.setAttribute("x", x.toFixed(2));
+        img.setAttribute("y", y.toFixed(2));
+        img.setAttribute("width", (w + 0.6).toFixed(2));
+        img.setAttribute("height", (h + 0.6).toFixed(2));
+        img.setAttribute("preserveAspectRatio", "none");
+        img.setAttribute(
+          "href",
+          `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`
+        );
+        els.satTilesLayer.appendChild(img);
+      }
     }
   }
 
@@ -252,12 +336,22 @@
     const forceHardLabels = state.gameMode === "reverse" || state.difficulty === "hard";
     els.svg.classList.toggle("mode-hard", forceHardLabels);
     els.svg.classList.toggle("kraj-colors", state.krajColors);
+    els.svg.classList.toggle("sat-mode", state.satelit);
+    els.satTilesLayer.classList.toggle("hidden", !state.satelit);
+    els.citiesLayer.classList.toggle("hidden", !state.showCities);
+
+    if (state.satelit) {
+      renderSatelliteTiles();
+    }
 
     const activeIds = new Set(getFilteredOkresy().map((o) => o.id));
     for (const ok of state.allOkresy) {
       const isDimmed = !activeIds.has(ok.id);
       ok.pathEl.classList.toggle("dimmed", isDimmed);
       ok.labelEl.classList.toggle("dimmed", isDimmed);
+      if (ok.cityGroupEl) {
+        ok.cityGroupEl.classList.toggle("dimmed", isDimmed);
+      }
     }
   }
 
@@ -562,11 +656,24 @@
     els.resultModal.classList.remove("hidden");
   }
 
+  function setShowCities(show) {
+    state.showCities = show;
+    els.btnShowCities.classList.toggle("active", show);
+    els.btnShowCities.setAttribute("aria-pressed", String(show));
+    syncMapAppearance();
+  }
+
   function setDifficulty(diff) {
     state.difficulty = diff;
     els.btnEasy.classList.toggle("active", diff === "easy");
     els.btnHard.classList.toggle("active", diff === "hard");
-    syncMapAppearance();
+    if (diff === "hard" && state.gameMode !== "atlas") {
+      setShowCities(false);
+    } else if (diff === "easy") {
+      setShowCities(true);
+    } else {
+      syncMapAppearance();
+    }
     updateRecordBadge();
   }
 
@@ -576,6 +683,11 @@
     els.gmReverse.classList.toggle("active", gm === "reverse");
     els.gmAtlas.classList.toggle("active", gm === "atlas");
     els.difficultyGroup.classList.toggle("hidden", gm === "reverse");
+    if (gm === "reverse") {
+      setShowCities(false);
+    } else if (gm === "atlas") {
+      setShowCities(true);
+    }
     startGame();
   }
 
@@ -585,6 +697,9 @@
       "transform",
       `translate(${state.tx.toFixed(2)}, ${state.ty.toFixed(2)}) scale(${state.scale.toFixed(4)})`
     );
+    if (state.satelit) {
+      renderSatelliteTiles();
+    }
   }
 
   function clientToSvg(clientX, clientY) {
@@ -651,6 +766,18 @@
       state.krajColors = !state.krajColors;
       els.btnKrajColors.classList.toggle("active", state.krajColors);
       els.btnKrajColors.setAttribute("aria-pressed", String(state.krajColors));
+      syncMapAppearance();
+    });
+
+    els.btnShowCities.addEventListener("click", () => {
+      setShowCities(!state.showCities);
+    });
+
+    els.btnSatelit.addEventListener("click", () => {
+      state.satelit = !state.satelit;
+      els.btnSatelit.classList.toggle("active", state.satelit);
+      els.btnSatelit.setAttribute("aria-pressed", String(state.satelit));
+      if (state.satelit) state.lastSatZoom = null;
       syncMapAppearance();
     });
 
@@ -799,6 +926,7 @@
     }
 
     state.allOkresy = data.okresy;
+    state.mercator = data.mercator || null;
     for (const ok of state.allOkresy) {
       state.byId.set(ok.id, ok);
     }

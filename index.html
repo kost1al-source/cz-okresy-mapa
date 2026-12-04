@@ -127,6 +127,14 @@
           <button type="button" class="toggle-chip" id="btnKrajColors" aria-pressed="false" title="Podbarvit okresy podle 14 krajů">
             Barevné kraje
           </button>
+
+          <button type="button" class="toggle-chip active" id="btnShowCities" aria-pressed="true" title="Zobrazit polohu a názvy okresních měst">
+            Města
+          </button>
+
+          <button type="button" class="toggle-chip" id="btnSatelit" aria-pressed="false" title="Přepnout satelitní snímek">
+            Satelit
+          </button>
         </div>
       </div>
     </header>
@@ -136,7 +144,9 @@
 
       <svg id="czMap" class="cz-map" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid meet" aria-label="Interaktivní mapa okresů České republiky">
         <g id="mapViewport">
+          <g id="satTilesLayer" class="hidden"></g>
           <g id="okresyLayer"></g>
+          <g id="citiesLayer"></g>
           <g id="labelsLayer"></g>
         </g>
       </svg>
@@ -192,7 +202,7 @@
     </div>
   </div>
 
-  <script src="data/okresy-svg.js?v=2"></script>
-  <script src="app.js?v=8"></script>
+  <script src="data/okresy-svg.js?v=3"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
