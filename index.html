@@ -31,20 +31,13 @@
       </p>
 
       <div class="menu-status-bar" id="menuStatusBar">
-        <span id="menuPlanText">Tarif Zdarma · zbývá <strong>15 / 15</strong> okresů dnes</span>
+        <span>Všech 77 okresů · plně zdarma a bez omezení</span>
       </div>
 
       <div class="menu-actions">
         <button type="button" class="btn-primary btn-lg" id="btnStartPractice">
           Spustit procvičování
         </button>
-        <button type="button" class="btn-secondary btn-lg" id="btnOpenPricing">
-          Nákup a ceny
-        </button>
-      </div>
-
-      <div class="menu-footer-row">
-        <span class="menu-uid-tag">Tvoje ID: <strong id="menuUserId">—</strong></span>
       </div>
     </div>
   </div>
@@ -84,11 +77,6 @@
         </div>
 
         <div class="hud-stats-actions">
-          <button type="button" class="plan-pill" id="planPill" title="Zobrazit tarif a ceny">
-            <span class="plan-k" id="planLabel">Zdarma</span>
-            <span class="plan-v" id="planValue">15 / 15</span>
-          </button>
-
           <div class="stats-group" id="statsGroup" aria-label="Statistiky">
             <div class="stat-pill">
               <span class="stat-k">Postup</span>
@@ -204,73 +192,7 @@
     </div>
   </div>
 
-  <!-- Nákup a ceny -->
-  <div class="modal-backdrop hidden" id="pricingModal" role="dialog" aria-modal="true" aria-labelledby="pricingTitle">
-    <div class="modal-card pricing-card">
-      <div class="modal-header">
-        <div class="pro-badge hidden" id="limitReachedBadge">Denní limit zdarma vyčerpán (15 / 15)</div>
-        <h2 id="pricingTitle">Nákup přístupu</h2>
-        <p id="pricingSubtitle">Vyzkoušej zdarma, nebo si kup doživotní přístup za 50 Kč v hotovosti.</p>
-      </div>
-
-      <div class="pricing-grid">
-        <div class="tier-card">
-          <div class="tier-head">
-            <span class="tier-name">Zdarma</span>
-            <strong class="tier-price">0 Kč</strong>
-          </div>
-          <ul class="tier-list">
-            <li>15 okresů denně zdarma</li>
-            <li>Režim Lehký i Těžký</li>
-            <li>Přiblížení a posun mapy</li>
-          </ul>
-        </div>
-
-        <div class="tier-card tier-pro">
-          <div class="tier-badge">Navždy</div>
-          <div class="tier-head">
-            <span class="tier-name">Zeměpis · Okresy ČR</span>
-            <strong class="tier-price">50 Kč <span>navždy</span></strong>
-          </div>
-          <ul class="tier-list">
-            <li>Všech 77 okresů bez limitu</li>
-            <li>Všechny režimy (Najdi, Poznej, Atlas)</li>
-            <li>Výběr všech 14 krajů + procvičování chyb</li>
-          </ul>
-          <button type="button" class="btn-primary btn-pay" id="btnPay50">Zaplatit (50 Kč)</button>
-        </div>
-      </div>
-
-      <!-- Krok po kliknutí na Zaplatit -->
-      <div class="userid-box hidden" id="userIdBox">
-        <div class="userid-title">Tvůj User ID pro aktivaci</div>
-        <p class="userid-desc">
-          Ukaž toto <strong>User ID</strong> správci a dej mu <strong>50 Kč v hotovosti</strong>.
-          Jakmile tě přidá v administraci, přístup se odemkne navždy.
-        </p>
-        <div class="userid-row">
-          <code class="userid-code" id="paymentUserId">USR-0000</code>
-          <button type="button" class="btn-secondary" id="btnCopyUserId">Kopírovat</button>
-        </div>
-      </div>
-
-      <div class="unlock-box" id="unlockBox">
-        <label class="unlock-label" for="accessCodeInput">Máš aktivační kód od správce?</label>
-        <div class="unlock-row">
-          <input type="text" id="accessCodeInput" class="unlock-input" placeholder="Zadej aktivační kód" autocomplete="off" />
-          <button type="button" class="btn-primary" id="btnUnlockCode">Aktivovat</button>
-        </div>
-        <p class="unlock-error hidden" id="unlockError">Neplatný kód. Zkus to znovu.</p>
-        <p class="unlock-success hidden" id="unlockSuccess">Doživotní přístup je aktivní!</p>
-      </div>
-
-      <div class="modal-actions">
-        <button type="button" class="btn-secondary" id="btnClosePricing">Zavřít</button>
-      </div>
-    </div>
-  </div>
-
   <script src="data/okresy-svg.js?v=2"></script>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
