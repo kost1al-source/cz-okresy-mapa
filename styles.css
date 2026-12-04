@@ -1462,13 +1462,3 @@ body {
 .okres-path {
   vector-effect: auto;
 }
-
-.cz-map.city-quiz-mode .city-label {
-  opacity: 0;
-}
-
-.cz-map.city-quiz-mode .city-group.city-found .city-label,
-.cz-map.city-quiz-mode .city-group.city-revealed .city-label,
-.cz-map.city-quiz-mode .city-group.city-hint .city-label {
-  opacity: 1;
-}
