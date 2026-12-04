@@ -249,13 +249,13 @@
         const dot = document.createElementNS(SVG_NS, "circle");
         dot.setAttribute("cx", ok.city.x);
         dot.setAttribute("cy", ok.city.y);
-        dot.setAttribute("r", "2.1");
+        dot.setAttribute("r", "3.4");
         dot.setAttribute("class", "city-dot");
         cg.appendChild(dot);
 
         const cityText = document.createElementNS(SVG_NS, "text");
         cityText.setAttribute("x", ok.city.x);
-        cityText.setAttribute("y", ok.city.y + 6.8);
+        cityText.setAttribute("y", ok.city.y + 8.8);
         cityText.setAttribute("class", "city-label");
         cityText.textContent =
           ok.city.name === "Brandýs nad Labem-Stará Boleslav"
