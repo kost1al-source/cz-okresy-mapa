@@ -1417,3 +1417,58 @@ body {
 .cz-map.mode-hard.city-quiz-mode .city-group.city-hint .city-label {
   opacity: 1;
 }
+
+/* GPU-Composited Zoom Layer & HTML Satellite Tiles */
+.map-stage {
+  cursor: grab;
+  touch-action: none;
+}
+
+.map-stage.dragging {
+  cursor: grabbing;
+}
+
+.map-zoom-layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.map-canvas-box {
+  position: absolute;
+}
+
+.sat-tiles-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.cz-map {
+  position: relative;
+  z-index: 2;
+}
+
+.sat-tile-img {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.okres-path {
+  vector-effect: auto;
+}
+
+.cz-map.city-quiz-mode .city-label {
+  opacity: 0;
+}
+
+.cz-map.city-quiz-mode .city-group.city-found .city-label,
+.cz-map.city-quiz-mode .city-group.city-revealed .city-label,
+.cz-map.city-quiz-mode .city-group.city-hint .city-label {
+  opacity: 1;
+}

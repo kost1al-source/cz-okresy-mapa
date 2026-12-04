@@ -44,7 +44,9 @@
 
   const els = {
     svg: document.getElementById("czMap"),
-    viewport: document.getElementById("mapViewport"),
+    mapStage: document.getElementById("mapStage"),
+    mapZoomLayer: document.getElementById("mapZoomLayer"),
+    mapCanvasBox: document.getElementById("mapCanvasBox"),
     satTilesLayer: document.getElementById("satTilesLayer"),
     okresyLayer: document.getElementById("okresyLayer"),
     citiesLayer: document.getElementById("citiesLayer"),
@@ -280,6 +282,21 @@
   const satTileCache = new Map();
   let satDebounceTimer = null;
 
+  function layoutMapBox() {
+    const rect = els.mapStage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const s = Math.min(rect.width / 1200, rect.height / 700);
+    const w = 1200 * s;
+    const h = 700 * s;
+    const left = (rect.width - w) / 2;
+    const top = (rect.height - h) / 2;
+    els.mapCanvasBox.style.width = `${w}px`;
+    els.mapCanvasBox.style.height = `${h}px`;
+    els.mapCanvasBox.style.left = `${left}px`;
+    els.mapCanvasBox.style.top = `${top}px`;
+    state.boxRect = { left, top, w, h, s };
+  }
+
   function createSatTileElement(z, tx, ty, minNx, minNy, scale, xOffset, yOffset) {
     const key = `${z}/${tx}/${ty}`;
     if (satTileCache.has(key)) {
@@ -291,16 +308,15 @@
     const w = (1 / n) * scale;
     const h = (1 / n) * scale;
 
-    const img = document.createElementNS(SVG_NS, "image");
-    img.setAttribute("x", x.toFixed(2));
-    img.setAttribute("y", y.toFixed(2));
-    img.setAttribute("width", (w + 0.6).toFixed(2));
-    img.setAttribute("height", (h + 0.6).toFixed(2));
-    img.setAttribute("preserveAspectRatio", "none");
-    img.setAttribute(
-      "href",
-      `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`
-    );
+    const img = document.createElement("img");
+    img.className = "sat-tile-img";
+    img.alt = "";
+    img.decoding = "async";
+    img.style.left = `${((x / 1200) * 100).toFixed(4)}%`;
+    img.style.top = `${((y / 700) * 100).toFixed(4)}%`;
+    img.style.width = `${(((w + 0.8) / 1200) * 100).toFixed(4)}%`;
+    img.style.height = `${(((h + 0.8) / 700) * 100).toFixed(4)}%`;
+    img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`;
     satTileCache.set(key, img);
     return img;
   }
@@ -311,10 +327,12 @@
     const z = state.scale >= 4.2 ? 10 : state.scale >= 2.0 ? 9 : 8;
     const { minNx, minNy, scale, xOffset, yOffset } = state.mercator;
 
-    const visLeft = Math.max(0, -state.tx / state.scale);
-    const visTop = Math.max(0, -state.ty / state.scale);
-    const visRight = Math.min(1200, (1200 - state.tx) / state.scale);
-    const visBottom = Math.min(700, (700 - state.ty) / state.scale);
+    const box = state.boxRect || { left: 0, top: 0, w: 1200, h: 700, s: 1 };
+    const stageRect = els.mapStage.getBoundingClientRect();
+    const visLeft = Math.max(0, ((-state.tx / state.scale) - box.left) / box.s);
+    const visTop = Math.max(0, ((-state.ty / state.scale) - box.top) / box.s);
+    const visRight = Math.min(1200, (((stageRect.width - state.tx) / state.scale) - box.left) / box.s);
+    const visBottom = Math.min(700, (((stageRect.height - state.ty) / state.scale) - box.top) / box.s);
 
     const n = Math.pow(2, z);
     const nx0 = (visLeft - xOffset) / scale + minNx;
@@ -347,7 +365,7 @@
     clearTimeout(satDebounceTimer);
     satDebounceTimer = setTimeout(() => {
       renderSatelliteTiles();
-    }, 120);
+    }, 160);
   }
 
   function startTimer() {
@@ -809,33 +827,24 @@
     startGame();
   }
 
-  // Pan & Zoom helpers
+  // Pan & Zoom helpers (GPU translate3d on #mapZoomLayer)
   function applyTransform() {
-    els.viewport.setAttribute(
-      "transform",
-      `translate(${state.tx.toFixed(2)}, ${state.ty.toFixed(2)}) scale(${state.scale.toFixed(4)})`
-    );
+    els.mapZoomLayer.style.transform = `translate3d(${state.tx.toFixed(1)}px, ${state.ty.toFixed(1)}px, 0) scale(${state.scale.toFixed(4)})`;
     if (state.satelit) {
       scheduleSatelliteTiles();
     }
   }
 
-  function clientToSvg(clientX, clientY) {
-    const rect = els.svg.getBoundingClientRect();
-    const viewBoxW = 1200;
-    const viewBoxH = 700;
-    const svgScale = Math.min(rect.width / viewBoxW, rect.height / viewBoxH);
-    const offsetX = (rect.width - viewBoxW * svgScale) / 2;
-    const offsetY = (rect.height - viewBoxH * svgScale) / 2;
+  function clientToStage(clientX, clientY) {
+    const rect = els.mapStage.getBoundingClientRect();
     return {
-      x: (clientX - rect.left - offsetX) / svgScale,
-      y: (clientY - rect.top - offsetY) / svgScale,
-      svgScale,
+      x: clientX - rect.left,
+      y: clientY - rect.top,
     };
   }
 
   function zoomAt(factor, clientX, clientY) {
-    const pt = clientToSvg(clientX, clientY);
+    const pt = clientToStage(clientX, clientY);
     const newScale = Math.max(1, Math.min(8, state.scale * factor));
     const ratio = newScale / state.scale;
 
@@ -861,6 +870,7 @@
   function bindEvents() {
     els.btnStartPractice.addEventListener("click", () => {
       els.mainMenuScreen.classList.add("hidden");
+      layoutMapBox();
       startGame();
     });
     els.btnMainMenu.addEventListener("click", () => {
@@ -910,16 +920,18 @@
     });
 
     els.zoomIn.addEventListener("click", () => {
-      const rect = els.svg.getBoundingClientRect();
+      const rect = els.mapStage.getBoundingClientRect();
       zoomAt(1.35, rect.left + rect.width / 2, rect.top + rect.height / 2);
     });
     els.zoomOut.addEventListener("click", () => {
-      const rect = els.svg.getBoundingClientRect();
+      const rect = els.mapStage.getBoundingClientRect();
       zoomAt(1 / 1.35, rect.left + rect.width / 2, rect.top + rect.height / 2);
     });
     els.zoomReset.addEventListener("click", resetZoom);
 
-    els.svg.addEventListener(
+    window.addEventListener("resize", layoutMapBox);
+
+    els.mapStage.addEventListener(
       "wheel",
       (e) => {
         e.preventDefault();
@@ -938,6 +950,7 @@
       state.dragStartY = pt.clientY;
       state.dragStartTx = state.tx;
       state.dragStartTy = state.ty;
+      els.mapStage.classList.add("dragging");
       els.svg.classList.add("dragging");
     }
 
@@ -950,17 +963,19 @@
       const midClientY = (p1.clientY + p2.clientY) / 2;
       pinchState = {
         startDist: Math.max(dist, 1),
-        startMidSvg: clientToSvg(midClientX, midClientY),
+        startMid: clientToStage(midClientX, midClientY),
         startScale: state.scale,
         startTx: state.tx,
         startTy: state.ty,
       };
       state.isDragging = false;
       state.dragMoved = 999;
+      els.mapStage.classList.remove("dragging");
       els.svg.classList.remove("dragging");
     }
 
-    els.svg.addEventListener("pointerdown", (e) => {
+    els.mapStage.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".zoom-controls, .map-legend")) return;
       if (e.pointerType === "mouse" && e.button !== 0) return;
       activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
 
@@ -980,7 +995,7 @@
       if (activePointers.size === 2 && pinchState) {
         const [p1, p2] = Array.from(activePointers.values());
         const dist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
-        const midSvg = clientToSvg(
+        const mid = clientToStage(
           (p1.clientX + p2.clientX) / 2,
           (p1.clientY + p2.clientY) / 2
         );
@@ -991,8 +1006,8 @@
         const ratio = newScale / pinchState.startScale;
 
         state.scale = newScale;
-        state.tx = midSvg.x - (pinchState.startMidSvg.x - pinchState.startTx) * ratio;
-        state.ty = midSvg.y - (pinchState.startMidSvg.y - pinchState.startTy) * ratio;
+        state.tx = mid.x - (pinchState.startMid.x - pinchState.startTx) * ratio;
+        state.ty = mid.y - (pinchState.startMid.y - pinchState.startTy) * ratio;
 
         if (state.scale <= 1.01) {
           state.scale = 1;
@@ -1009,9 +1024,8 @@
         state.dragMoved = Math.max(state.dragMoved, Math.hypot(dx, dy));
 
         if (state.scale > 1) {
-          const { svgScale } = clientToSvg(e.clientX, e.clientY);
-          state.tx = state.dragStartTx + dx / svgScale;
-          state.ty = state.dragStartTy + dy / svgScale;
+          state.tx = state.dragStartTx + dx;
+          state.ty = state.dragStartTy + dy;
           applyTransform();
         }
       }
@@ -1029,6 +1043,7 @@
       } else if (activePointers.size === 0) {
         pinchState = null;
         state.isDragging = false;
+        els.mapStage.classList.remove("dragging");
         els.svg.classList.remove("dragging");
       }
     }
@@ -1051,6 +1066,7 @@
     }
 
     populateKrajeSelect();
+    layoutMapBox();
     renderMap();
     bindEvents();
     setDifficulty("easy");
