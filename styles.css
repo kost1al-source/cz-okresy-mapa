@@ -1250,10 +1250,18 @@ body {
 }
 
 /* Satellite Mode & City Dots */
+.cz-outer-border {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.0;
+  stroke-linejoin: round;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+
 .cz-map.sat-mode .okres-path {
-  fill: rgba(15, 23, 42, 0.08) !important;
-  stroke: rgba(255, 255, 255, 0.78);
-  stroke-width: 1.1;
+  fill: rgba(15, 23, 42, 0.02) !important;
+  stroke: none;
 }
 
 .cz-map.sat-mode .okres-path:hover {

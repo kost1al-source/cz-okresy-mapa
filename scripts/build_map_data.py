@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(r"C:\Users\babak\.gemini\antigravity\scratch\cz-okresy-mapa")
 INPUT_PATH = ROOT / "data" / "okresy.json"
+BORDER_PATH = ROOT / "data" / "czech_republic.json"
 CITIES_CSV_PATH = ROOT / "data" / "souradnice.csv"
 OUTPUT_JSON_PATH = ROOT / "data" / "okresy-svg.json"
 OUTPUT_JS_PATH = ROOT / "data" / "okresy-svg.js"
@@ -30,15 +31,17 @@ CITY_OVERRIDES = {
     "Brno-město": "Brno",
     "Plzeň-město": "Plzeň",
     "Ostrava-město": "Ostrava",
-    "Praha-východ": "Brandýs nad Labem-Stará Boleslav",
-    "Praha-západ": "Černošice",
-    "Brno-venkov": "Kuřim",
-    "Plzeň-jih": "Přeštice",
-    "Plzeň-sever": "Nýřany",
+}
+
+EXCLUDED_CITY_DISTRICTS = {
+    "Praha-východ",
+    "Praha-západ",
+    "Brno-venkov",
+    "Plzeň-jih",
+    "Plzeň-sever",
 }
 
 CITY_COORDS_FALLBACK = {
-    "Brandýs nad Labem-Stará Boleslav": (50.1872, 14.6633),
     "České Budějovice": (48.9745, 14.4743),
     "Plzeň": (49.7384, 13.3736),
     "Děčín": (50.7821, 14.2148),
@@ -232,25 +235,26 @@ def main():
             cx = 1110.0
             cy = 342.0
 
-        city_name = CITY_OVERRIDES.get(name, name)
-        latlon = (
-            by_lau1_and_name.get((lau1, city_name))
-            or by_name.get(city_name)
-            or CITY_COORDS_FALLBACK.get(city_name)
-        )
         city_obj = None
-        if latlon:
-            clat, clon = latlon
-            csx, csy = to_svg(clon, clat)
-            city_obj = {
-                "name": city_name,
-                "lat": round(clat, 5),
-                "lon": round(clon, 5),
-                "x": csx,
-                "y": csy,
-            }
-        else:
-            missing_cities.append((name, city_name, lau1))
+        if name not in EXCLUDED_CITY_DISTRICTS:
+            city_name = CITY_OVERRIDES.get(name, name)
+            latlon = (
+                by_lau1_and_name.get((lau1, city_name))
+                or by_name.get(city_name)
+                or CITY_COORDS_FALLBACK.get(city_name)
+            )
+            if latlon:
+                clat, clon = latlon
+                csx, csy = to_svg(clon, clat)
+                city_obj = {
+                    "name": city_name,
+                    "lat": round(clat, 5),
+                    "lon": round(clon, 5),
+                    "x": csx,
+                    "y": csy,
+                }
+            else:
+                missing_cities.append((name, city_name, lau1))
 
         out_okresy.append(
             {
@@ -270,10 +274,32 @@ def main():
     if missing_cities:
         print("WARNING missing cities:", missing_cities)
 
+    border_parts = []
+    if BORDER_PATH.exists():
+        with open(BORDER_PATH, encoding="utf-8") as bf:
+            bdata = json.load(bf)
+        b_features = bdata.get("features", [bdata] if bdata.get("type") == "Feature" else [])
+        for bfeat in b_features:
+            geom = bfeat.get("geometry", bfeat)
+            for poly in iter_rings(geom):
+                for ring in poly:
+                    svg_pts = [to_svg(lon, lat) for lon, lat in ring]
+                    simplified = rdp(svg_pts, 0.35)
+                    if len(simplified) < 3:
+                        continue
+                    if simplified[0] != simplified[-1]:
+                        simplified.append(simplified[0])
+                    coords_str = " ".join(
+                        f"{'M' if i == 0 else 'L'}{pt[0]},{pt[1]}"
+                        for i, pt in enumerate(simplified[:-1])
+                    )
+                    border_parts.append(coords_str + "Z")
+
     out_okresy.sort(key=lambda o: o["name"])
     payload = {
         "viewBox": f"0 0 {int(width)} {int(height)}",
         "count": len(out_okresy),
+        "borderPath": "".join(border_parts),
         "mercator": {
             "minNx": min_nx,
             "minNy": min_ny,

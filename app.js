@@ -48,6 +48,7 @@
     mapZoomLayer: document.getElementById("mapZoomLayer"),
     satTilesLayer: document.getElementById("satTilesLayer"),
     okresyLayer: document.getElementById("okresyLayer"),
+    czBorderPath: document.getElementById("czBorderPath"),
     citiesLayer: document.getElementById("citiesLayer"),
     labelsLayer: document.getElementById("labelsLayer"),
     bestRecordBadge: document.getElementById("bestRecordBadge"),
@@ -405,6 +406,7 @@
     els.svg.classList.toggle("kraj-colors", state.krajColors);
     els.svg.classList.toggle("sat-mode", state.satelit);
     els.satTilesLayer.classList.toggle("hidden", !state.satelit);
+    els.czBorderPath.classList.toggle("hidden", !state.satelit);
     els.citiesLayer.classList.toggle("hidden", !state.showCities);
 
     if (state.satelit) {
@@ -424,7 +426,10 @@
 
   function startGame(customIds = null) {
     els.resultModal.classList.add("hidden");
-    const basePool = getFilteredOkresy();
+    const basePool =
+      state.gameMode === "city"
+        ? getFilteredOkresy().filter((o) => o.city !== null)
+        : getFilteredOkresy();
     const pool = customIds
       ? customIds.map((id) => state.byId.get(id)).filter(Boolean)
       : basePool;
@@ -1104,6 +1109,9 @@
 
     state.allOkresy = data.okresy;
     state.mercator = data.mercator || null;
+    if (data.borderPath && els.czBorderPath) {
+      els.czBorderPath.setAttribute("d", data.borderPath);
+    }
     for (const ok of state.allOkresy) {
       state.byId.set(ok.id, ok);
     }

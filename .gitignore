@@ -1,6 +1,7 @@
 data/okresy.json
 data/okresy-svg.json
 data/souradnice.csv
+data/czech_republic.json
 admin.html
 admin_app.pyw
 admin_db.json
