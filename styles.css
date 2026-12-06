@@ -54,10 +54,10 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 20px 8px;
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-sm);
+  padding: 10px 22px 10px;
+  background: rgba(255, 255, 255, 0.98);
+  border-bottom: 1px solid #dbe3ee;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
   z-index: 20;
 }
 
@@ -127,12 +127,13 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: var(--cz-blue-light);
+  background: linear-gradient(180deg, #eff6ff 0%, #e0ecfa 100%);
   border: 1.5px solid #93c5fd;
-  border-radius: 12px;
-  padding: 6px 18px 8px;
-  min-width: 280px;
+  border-radius: 14px;
+  padding: 7px 22px 9px;
+  min-width: 290px;
   max-width: 620px;
+  box-shadow: 0 2px 8px rgba(17, 69, 126, 0.08);
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
@@ -1253,10 +1254,11 @@ body {
 .cz-outer-border {
   fill: none;
   stroke: #ffffff;
-  stroke-width: 2.0;
+  stroke-width: 2.2;
   stroke-linejoin: round;
   pointer-events: none;
   vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85));
 }
 
 .cz-map.sat-mode .okres-path {
@@ -1327,15 +1329,20 @@ body {
 
 .city-label {
   font-family: "Plus Jakarta Sans", sans-serif;
-  font-size: 6.2px;
+  font-size: 6.4px;
   font-weight: 700;
   fill: #991b1b;
   text-anchor: middle;
   pointer-events: none;
   paint-order: stroke;
-  stroke: rgba(255, 255, 255, 0.94);
-  stroke-width: 2.6px;
+  stroke: rgba(255, 255, 255, 0.95);
+  stroke-width: 2.8px;
   stroke-linejoin: round;
+  display: none;
+}
+
+.cz-map.city-quiz-mode .city-label {
+  display: block;
 }
 
 .cz-map.sat-mode .city-dot {
